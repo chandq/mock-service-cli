@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [4.14.0](https://github.com/chandq/mock-service-cli/compare/v4.13.1...v4.14.0) (2026-12-03)
+
+
+### Features
+
+* **json-tool:** add standalone JSON formatter and viewer ([da18a40](https://github.com/chandq/mock-service-cli/commit/da18a4070f40890047c85f7729840bec527e5b54))
+
 ### [4.13.1](https://github.com/chandq/mock-service-cli/compare/v4.13.0...v4.13.1) (2026-11-26)
 
 
