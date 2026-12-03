@@ -4,6 +4,7 @@ const moduleLoaders = {
   mockServer: () => require('./lib/mockServer'),
   staticServer: () => require('./lib/staticServer'),
   fileExplorerServer: () => require('./lib/fileExplorerServer'),
+  jsonToolServer: () => require('./lib/jsonToolServer'),
   manageMockFiles: () => require('./lib/manageMockFiles'),
   utils: () => require('./lib/utils'),
   asyncTaskQueue: () => require('./lib/asyncTaskQueue'),

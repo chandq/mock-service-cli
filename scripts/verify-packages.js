@@ -51,7 +51,11 @@ Object.entries(editions).forEach(([edition, expectations]) => {
     'api-client/editor.js',
     'api-client/worker.js',
     'api-client/login.html',
-    'api-client/login.js'
+    'api-client/login.js',
+    'json-tool/index.html',
+    'json-tool/app.css',
+    'json-tool/app.js',
+    'json-tool/worker.js'
   ]) {
     if (!packedNames.includes(`dist/${asset}`)) fail(`${edition} package is missing ${asset}`);
   }

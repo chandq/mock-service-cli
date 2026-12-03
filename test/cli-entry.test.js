@@ -436,6 +436,65 @@ async function assertAuthenticatedExplorerCli(t, entryFile) {
   }
 }
 
+async function assertJsonToolCli(t, entryFile) {
+  const port = await getFreePort();
+  const output = { value: '' };
+  const child = spawn(node, [entryFile, '-j', '-p', String(port), '-s'], {
+    cwd: root,
+    detached: process.platform !== 'win32',
+    env: getCliEnv(),
+    stdio: ['ignore', 'pipe', 'pipe']
+  });
+  child.stdout.on('data', chunk => {
+    output.value += chunk.toString();
+  });
+  child.stderr.on('data', chunk => {
+    output.value += chunk.toString();
+  });
+
+  try {
+    const baseUrl = `http://127.0.0.1:${port}`;
+    let response;
+    let lastError;
+    for (let attempt = 0; attempt < 60; attempt++) {
+      try {
+        response = await fetch(baseUrl);
+        if (response.ok) break;
+      } catch (error) {
+        lastError = error;
+      }
+      if (child.exitCode !== null) throw new Error(output.value || 'JSON tool exited early');
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    if (!response || !response.ok) throw lastError || new Error('JSON tool did not start');
+
+    const html = await response.text();
+    t.match(html, /JSON Studio/, `${entryFile} starts the JSON tool`);
+    t.match(html, /\/app\.js/, `${entryFile} loads the JSON tool bundle`);
+    const script = await fetch(`${baseUrl}/app.js`);
+    t.equal(script.status, 200, `${entryFile} serves the JSON tool bundle`);
+    t.match(script.headers.get('content-security-policy') || '', /script-src 'self'/, `${entryFile} serves a CSP`);
+
+    const mixed = spawnSync(node, [entryFile, '-j', '-e', root], { env: getCliEnv(), encoding: 'utf8' });
+    t.notEqual(mixed.status, 0, `${entryFile} rejects --json-tool with --explorer`);
+    t.match(mixed.stderr, /cannot be combined/, `${entryFile} explains the JSON tool mode conflict`);
+
+    const help = spawnSync(node, [entryFile, '--help'], { env: getCliEnv(), encoding: 'utf8' });
+    t.match(help.stdout, /--json-tool/, `${entryFile} documents --json-tool in help`);
+  } finally {
+    stopCliProcess(child);
+    if (child.exitCode === null) {
+      await new Promise(resolve => {
+        const timer = setTimeout(resolve, 1500);
+        child.once('exit', () => {
+          clearTimeout(timer);
+          resolve();
+        });
+      });
+    }
+  }
+}
+
 async function assertArchiveCli(t, entryFile) {
   const tempDir = mkdtempSync(path.join(os.tmpdir(), 'mock-service-cli-archive-cli-'));
   const outputDir = path.join(tempDir, 'out');
@@ -490,6 +549,7 @@ if (!isCoverageMode()) {
     await assertFileExplorerCli(t, path.join(root, 'src/bin/mock-service-cli'));
     await assertAuthenticatedExplorerCli(t, path.join(root, 'src/bin/mock-service-cli'));
     await assertArchiveCli(t, path.join(root, 'src/bin/mock-service-cli'));
+    await assertJsonToolCli(t, path.join(root, 'src/bin/mock-service-cli'));
   });
 
   test('built cli can start file explorer server through dist wrapper', async t => {
@@ -505,5 +565,6 @@ if (!isCoverageMode()) {
     await assertFileExplorerCli(t, entryFile);
     await assertAuthenticatedExplorerCli(t, entryFile);
     await assertArchiveCli(t, entryFile);
+    await assertJsonToolCli(t, entryFile);
   });
 }

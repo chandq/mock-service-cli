@@ -54,6 +54,7 @@ if (argv.h || argv.help) {
       '  --edit               Enable file create, rename, and delete operations in file explorer.',
       '  --auth <password>    Require a password for file explorer or API Client.',
       '  --api-client [dir]   Start the HTTP API workbench. Default workspace: ./.mock-service-client',
+      '  -j --json-tool       Start the standalone JSON formatter and viewer.',
       '',
       '  -h --help            Print this list and exit.',
       '  -v --version         Print the version and exit.',
@@ -68,6 +69,76 @@ if (argv.h || argv.help) {
     ].join('\n')
   );
   process.exit();
+}
+
+const jsonToolValue = argv.j !== undefined ? argv.j : argv['json-tool'];
+const jsonToolEnabled = jsonToolValue !== undefined && jsonToolValue !== false;
+if (jsonToolEnabled) {
+  if (jsonToolValue !== true) {
+    console.error('-j/--json-tool is a boolean flag and does not take a value');
+    process.exit(1);
+  }
+  const conflicts = [
+    'api-client',
+    'e',
+    'explorer',
+    'd',
+    'f',
+    'file',
+    'D',
+    'web-dir',
+    'R',
+    'static-server',
+    'static-config',
+    'S',
+    'socket-server',
+    'O',
+    'proxy-options',
+    'r',
+    'rewrite',
+    'edit',
+    'auth',
+    'P',
+    'web-port',
+    'b',
+    'web-baseurl',
+    'spa-fallback',
+    'watch',
+    'watch-depth',
+    'watch-interval',
+    'a',
+    'api-stat',
+    't',
+    'track',
+    'o',
+    'cors-origin',
+    'H',
+    'cors-headers',
+    'A',
+    'append-headers',
+    'x',
+    'extract',
+    'c',
+    'create',
+    'out',
+    'format',
+    'name'
+  ];
+  const conflict = conflicts.find(key => argv[key] !== undefined && argv[key] !== false);
+  if (conflict) {
+    console.error(`-j/--json-tool cannot be combined with ${conflict.length === 1 ? '-' : '--'}${conflict}`);
+    process.exit(1);
+  }
+  const requestedJsonPort = argv.p ?? argv.port ?? 8090;
+  if (
+    typeof requestedJsonPort === 'boolean' ||
+    !Number.isInteger(Number(requestedJsonPort)) ||
+    Number(requestedJsonPort) < 0 ||
+    Number(requestedJsonPort) > 65535
+  ) {
+    console.error('--json-tool requires --port to be an integer from 0 to 65535');
+    process.exit(1);
+  }
 }
 
 const archiveRequested =
@@ -358,6 +429,23 @@ if (proxyArg) {
 // whether to start Web server or not
 if (archiveCommand) {
   // The one-shot archive command was already started above.
+} else if (jsonToolEnabled) {
+  const requestedPort = Number(argv.p ?? argv.port ?? 8090);
+  process.env.JSON_TOOL_ENABLED = 'true';
+  if (requestedPort === 0) {
+    process.env.PORT = '0';
+    initServe();
+  } else {
+    portfinder.getPort({ port: requestedPort, host: process.env.SERVER_HOST }, (error, availablePort) => {
+      if (error) {
+        console.error(`JSON Studio 启动失败：无法从端口 ${requestedPort} 开始找到可用端口，请尝试 --port 0。`);
+        process.exitCode = 1;
+        return;
+      }
+      process.env.PORT = String(availablePort);
+      initServe();
+    });
+  }
 } else if (apiClientEnabled) {
   const requestedPort = Number(argv.p ?? argv.port ?? 8090);
   if (requestedPort === 0) {
@@ -483,7 +571,7 @@ function startManagedServer(fileName) {
   managedServerProcess.once('exit', (code, signal) => {
     clearTimeout(managedServerShutdownTimer);
     closeManagedConsoleInput();
-    if (managedServerShutdown || apiClientEnabled) exitWithManagedServer(code, signal);
+    if (managedServerShutdown || apiClientEnabled || jsonToolEnabled) exitWithManagedServer(code, signal);
   });
 
   managedServerProcess.once('error', error => {
@@ -518,7 +606,9 @@ function startFileExplorerServer() {
  * 初始化服务
  */
 function initServe() {
-  if (apiClientEnabled) {
+  if (jsonToolEnabled) {
+    startManagedServer('jsonToolServer');
+  } else if (apiClientEnabled) {
     startManagedServer('apiClientServer');
   } else if (explorerDir) {
     // 文件浏览器：指定目录

@@ -1,7 +1,7 @@
 [![release status](https://github.com/chandq/mock-service-cli/actions/workflows/release.yml/badge.svg)](https://github.com/chandq/mock-service-cli/actions/workflows/release.yml)
 [![Coverage Status](https://coveralls.io/repos/github/chandq/mock-service-cli/badge.svg?branch=master)](https://coveralls.io/github/chandq/mock-service-cli?branch=master)
 [![mock-service-cli](https://img.shields.io/github/package-json/v/chandq/mock-service-cli?style=flat-square)](https://www.npmjs.com/package/mock-service-cli)
-[![license:MIT](https://img.shields.io/npm/l/vue.svg?sanitize=true)](https://github.com/chandq/mock-service-cli/blob/master/LICENSE)
+[![license:MIT](https://img.shields.io/npm/l/mock-service-cli.svg?sanitize=true)](https://github.com/chandq/mock-service-cli/blob/master/LICENSE)
 
 # 🦅 mock-service-cli
 
@@ -17,6 +17,7 @@
 - **File Explorer** - 现代化的文件浏览器
 - **Archive CLI** - 命令行压缩与解压（ZIP/TAR.GZ，Ultra 支持更多只读格式）
 - **API Client** - 现代化的 API 客户端
+- **JSON Studio** - 本地 JSON 解析、格式化、搜索与树形浏览
 
 ## 🚀 特性
 
@@ -108,6 +109,7 @@ npx mock-service-cli [options] [path]
 | `--format <format>`        | 创建归档的格式：`zip` 或 `tar.gz`                                 | zip                    |
 | `--name <name>`            | 创建归档的名称                                                    | 来源名或 `archive`     |
 | `--api-client [dir]`       | 启用独立 HTTP 接口工作台，指定项目工作区目录                      | ./.mock-service-client |
+| `-j` 或 `--json-tool`      | 启动独立的 JSON 解析、格式化与树形浏览页面                        | -                      |
 | `--auth <password>`        | 为文件浏览器或 API Client 启用密码认证                            | -                      |
 | `--host [allowlist-file]`  | 暴露全部 IPv4 网卡；传入文件时仅允许白名单 IP 访问                | false                  |
 
@@ -298,6 +300,17 @@ mock-service-cli --api-client ./api-tests --port 8090
 默认工作区为 `./.mock-service-client`，首次保存才创建。默认仅本机访问；`--host` 控制局域网访问和 IP 白名单，`--auth` 启用密码认证，两者可单独使用或组合使用。此模式与 Mock、静态服务和文件浏览器等模式互斥，需要同时运行时请分别启动并使用不同端口。
 
 完整用法、凭据保存、导入兼容性及资源限制见 [API Client 文档](docs/api-client.md)。
+
+## JSON Studio
+
+```bash
+mock-service-cli -j --open
+mock-service-cli -j --port 8091
+```
+
+独立的本地 JSON 工具页面，支持格式化、压缩、转义/取消转义、语法高亮树、折叠/展开、搜索定位（显示当前序号/总数）、复制值/路径、下载 JSON/TXT、行号、无损大整数和原始字符串转义保留。页面使用轻量原生实现，大 JSON 使用虚拟化渲染和后台 Worker 解析，避免阻塞主线程。可选的「换行」模式会把长字段值折行显示，默认关闭；为保证大文件性能，换行模式最多支持 5000 行，超过后自动保持虚拟滚动。
+
+默认仅本机访问；`--host` 控制局域网访问。此模式与 Mock、静态服务、文件浏览器、API Client 和归档命令互斥，需要同时运行时请分别启动并使用不同端口。页面不使用认证，也不读取本地文件。
 
 ## 🎨 API 概览页面
 

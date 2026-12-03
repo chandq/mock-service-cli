@@ -11,6 +11,8 @@ const SERVER_MODE_FLAGS = [
   'R',
   'static-server',
   'api-client',
+  'j',
+  'json-tool',
   'D',
   'web-dir',
   'd',

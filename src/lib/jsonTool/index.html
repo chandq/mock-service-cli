@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>JSON Studio · Mock Service</title>
+    <link rel="stylesheet" href="/app.css" />
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">跳到主内容</a>
+    <div class="app-shell">
+      <header class="app-header">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">{ }</span>
+          <div>
+            <h1>JSON Studio</h1>
+            <p>解析、格式化与浏览 JSON 数据</p>
+          </div>
+        </div>
+        <div class="toolbar" aria-label="JSON 工具操作">
+          <details class="download-menu" id="download-menu">
+            <summary>下载</summary>
+            <div class="menu-sheet">
+              <button type="button" data-download="json">下载 JSON</button>
+              <button type="button" data-download="txt">下载 TXT</button>
+            </div>
+          </details>
+          <button id="format" type="button">格式化</button>
+          <button id="compress" type="button">压缩</button>
+          <button id="escape" type="button">转义</button>
+          <button id="unescape" type="button">取消转义</button>
+          <button id="clear" type="button">清空</button>
+          <button id="sample" type="button">示例</button>
+          <span class="toolbar-divider" aria-hidden="true"></span>
+          <label class="switch">
+            <input id="show-line-numbers" type="checkbox" checked />
+            <span>行号</span>
+          </label>
+          <label class="switch" title="长字段值自动换行（最多 5000 行）">
+            <input id="wrap-values" type="checkbox" />
+            <span>换行</span>
+          </label>
+          <label class="switch">
+            <input id="show-node-actions" type="checkbox" />
+            <span>节点操作</span>
+          </label>
+          <label class="theme-control">
+            <span class="sr-only">主题</span>
+            <select id="theme">
+              <option value="system">跟随系统</option>
+              <option value="light">浅色</option>
+              <option value="dark">深色</option>
+            </select>
+          </label>
+        </div>
+      </header>
+
+      <main id="main" class="workspace">
+        <section class="panel editor-panel" aria-labelledby="editor-title">
+          <header class="panel-head">
+            <h2 id="editor-title">JSON 输入</h2>
+            <span class="meta" id="line-count">1 行</span>
+          </header>
+          <div class="editor-body">
+            <div class="line-gutter" id="line-numbers" aria-hidden="true"></div>
+            <textarea
+              id="json-input"
+              class="json-input"
+              spellcheck="false"
+              wrap="off"
+              autocomplete="off"
+              autocapitalize="off"
+              placeholder="在此输入或粘贴 JSON 数据..."
+              aria-label="JSON 输入"
+            ></textarea>
+          </div>
+        </section>
+
+        <div
+          class="splitter"
+          id="splitter"
+          role="separator"
+          aria-label="调整编辑器与结果面板宽度"
+          aria-orientation="vertical"
+          aria-valuemin="20"
+          aria-valuemax="80"
+          aria-valuenow="50"
+          tabindex="0"
+        ></div>
+
+        <section class="panel viewer-panel" aria-labelledby="viewer-title">
+          <header class="panel-head">
+            <h2 id="viewer-title">解析结果</h2>
+            <div class="viewer-actions">
+              <button id="copy-json" type="button">复制 JSON</button>
+              <button id="expand-all" type="button">展开</button>
+              <button id="collapse-all" type="button">折叠</button>
+            </div>
+          </header>
+
+          <div class="search-bar">
+            <search class="search-box">
+              <label class="sr-only" for="search-input">搜索 JSON</label>
+              <input id="search-input" type="search" placeholder="搜索 key、值或路径..." autocomplete="off" />
+              <span id="search-count" class="search-count" aria-live="polite"></span>
+              <button id="search-prev" type="button" aria-label="上一个匹配" title="上一个匹配">‹</button>
+              <button id="search-next" type="button" aria-label="下一个匹配" title="下一个匹配">›</button>
+            </search>
+          </div>
+
+          <div id="parse-error" class="parse-error" role="alert" hidden></div>
+
+          <div id="empty-state" class="empty-state">
+            <span class="empty-mark" aria-hidden="true">{ }</span>
+            <h2>等待 JSON 数据</h2>
+            <p>在左侧输入或粘贴 JSON，解析结果会显示在这里。也可以直接加载示例。</p>
+          </div>
+
+          <div id="tree-scroll" class="tree-scroll" role="tree" tabindex="0" aria-label="JSON 树" hidden>
+            <div id="tree-top" class="virtual-spacer"></div>
+            <div id="tree-rows" class="tree-rows"></div>
+            <div id="tree-bottom" class="virtual-spacer"></div>
+          </div>
+
+          <footer class="stats" aria-label="JSON 统计">
+            <span class="stat"><span class="stat-label">状态</span><span id="parse-state" class="stat-value">就绪</span></span>
+            <span class="stat"><span class="stat-label">节点</span><span id="stat-nodes" class="stat-value">0</span></span>
+            <span class="stat"><span class="stat-label">对象</span><span id="stat-objects" class="stat-value">0</span></span>
+            <span class="stat"><span class="stat-label">数组</span><span id="stat-arrays" class="stat-value">0</span></span>
+            <span class="stat"><span class="stat-label">值</span><span id="stat-values" class="stat-value">0</span></span>
+            <span class="stat"><span class="stat-label">展开</span><span id="stat-expanded" class="stat-value">0</span></span>
+          </footer>
+        </section>
+      </main>
+
+      <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+    </div>
+  </body>
+</html>

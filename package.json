@@ -34,7 +34,9 @@
     "release:minor": "standard-version --release-as minor && git push --follow-tags origin master",
     "release:major": "standard-version --release-as major && git push --follow-tags origin master",
     "test:browser": "playwright test",
-    "test:api-client": "tap --no-coverage test/apiClient*.test.js"
+    "test:api-client": "tap --no-coverage test/apiClient*.test.js",
+    "prestart:src": "npm run build",
+    "pretest:browser": "npm run build"
   },
   "files": [
     "bin",
@@ -42,7 +44,8 @@
     "dist/*.html",
     "docs/static-server.config.example.json",
     "dist/api-client",
-    "docs/api-client.md"
+    "docs/api-client.md",
+    "dist/json-tool"
   ],
   "engines": {
     "node": ">=18"
@@ -102,12 +105,14 @@
     "husky": "^4.3.8",
     "lint-staged": "^10.2.2",
     "lodash": "^4.18.1",
+    "lossless-json": "^4.3.4",
     "mime-types": "^2.1.35",
     "minimist": "^1.2.6",
     "mockjs": "^0.1.10",
     "node-unrar-js": "^2.0.2",
     "portfinder": "^1.0.38",
     "prettier": "^3.9.6",
+    "sculp-js": "^1.23.1",
     "socket.io": "^4.8.3",
     "standard-version": "^8.0.0",
     "tap": "^15.0.10",

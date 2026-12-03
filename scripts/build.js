@@ -13,6 +13,7 @@ const wrappers = {
   mockServer: 'mockServer',
   staticServer: 'staticServer',
   fileExplorerServer: 'fileExplorerServer',
+  jsonToolServer: 'jsonToolServer',
   manageMockFiles: 'manageMockFiles',
   utils: 'utils',
   asyncTaskQueue: 'asyncTaskQueue',
@@ -100,6 +101,31 @@ async function build() {
     format: 'iife',
     target: 'es2020',
     minify: true
+  });
+
+  const jsonToolAssets = path.join(distDir, 'json-tool');
+  mkdirSync(jsonToolAssets, { recursive: true });
+  copyFileSync(path.join(srcLibDir, 'jsonTool/index.html'), path.join(jsonToolAssets, 'index.html'));
+  copyFileSync(path.join(srcLibDir, 'jsonTool/app.css'), path.join(jsonToolAssets, 'app.css'));
+  await esbuild.build({
+    entryPoints: [path.join(srcLibDir, 'jsonTool/browser/app.mjs')],
+    outfile: path.join(jsonToolAssets, 'app.js'),
+    bundle: true,
+    platform: 'browser',
+    format: 'iife',
+    target: 'es2020',
+    minify: true,
+    legalComments: 'none'
+  });
+  await esbuild.build({
+    entryPoints: [path.join(srcLibDir, 'jsonTool/browser/worker.mjs')],
+    outfile: path.join(jsonToolAssets, 'worker.js'),
+    bundle: true,
+    platform: 'browser',
+    format: 'iife',
+    target: 'es2020',
+    minify: true,
+    legalComments: 'none'
   });
 
   copyFileSync(path.join(srcLibDir, 'api-overview.html'), path.join(distDir, 'api-overview.html'));
