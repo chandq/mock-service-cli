@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [4.16.0](https://github.com/chandq/mock-service-cli/compare/v4.15.0...v4.16.0) (2026-12-05)
+
+
+### Features
+
+* **json-tool:** add JSON Schema and TypeScript output ([0b13aa2](https://github.com/chandq/mock-service-cli/commit/0b13aa24a0e3a678bc344b5fbe591e8123f18c0a))
+
 ## [4.15.0](https://github.com/chandq/mock-service-cli/compare/v4.14.0...v4.15.0) (2026-12-05)
 
 
