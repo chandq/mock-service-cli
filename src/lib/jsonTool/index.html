@@ -83,13 +83,20 @@
         <section class="panel viewer-panel" aria-labelledby="viewer-title">
           <header class="panel-head">
             <h2 id="viewer-title">解析结果</h2>
-            <div class="viewer-actions">
+            <div class="viewer-actions" id="tree-actions">
               <button id="copy-json" type="button">复制 JSON</button>
               <button id="expand-all" type="button">展开</button>
               <button id="collapse-all" type="button">折叠</button>
             </div>
           </header>
 
+          <div class="view-tabs" role="tablist" aria-label="结果视图">
+            <button id="tab-tree" class="view-tab is-active" type="button" role="tab" aria-selected="true" aria-controls="tree-pane">树</button>
+            <button id="tab-schema" class="view-tab" type="button" role="tab" tabindex="-1" aria-selected="false" aria-controls="output-pane">JSON Schema</button>
+            <button id="tab-typescript" class="view-tab" type="button" role="tab" tabindex="-1" aria-selected="false" aria-controls="output-pane">TypeScript</button>
+          </div>
+
+          <div id="tree-pane" class="view-pane" role="tabpanel" aria-labelledby="tab-tree">
           <div class="search-bar">
             <search class="search-box">
               <label class="sr-only" for="search-input">搜索 JSON</label>
@@ -122,6 +129,31 @@
             <span class="stat"><span class="stat-label">值</span><span id="stat-values" class="stat-value">0</span></span>
             <span class="stat"><span class="stat-label">展开</span><span id="stat-expanded" class="stat-value">0</span></span>
           </footer>
+          </div>
+
+          <div id="output-pane" class="view-pane output-pane" role="tabpanel" aria-labelledby="tab-schema" hidden>
+            <div class="output-toolbar">
+              <span id="output-kind" class="output-kind">JSON Schema</span>
+              <span id="output-meta" class="meta"></span>
+              <div class="output-actions">
+                <button id="copy-output" type="button">复制</button>
+                <button id="download-output" type="button">下载</button>
+              </div>
+            </div>
+            <div id="output-warning" class="output-warning" role="status" hidden></div>
+            <div id="output-error" class="parse-error" role="alert" hidden></div>
+            <div id="output-empty" class="empty-state">
+              <span class="empty-mark" aria-hidden="true">{ }</span>
+              <h2>等待生成结果</h2>
+              <p>切换到 JSON Schema 或 TypeScript 后，会根据当前 JSON 自动生成可复制的代码。</p>
+            </div>
+            <div id="output-editor" class="output-editor" hidden></div>
+            <footer class="stats" aria-label="生成结果统计">
+              <span class="stat"><span class="stat-label">状态</span><span id="output-state" class="stat-value">就绪</span></span>
+              <span class="stat"><span class="stat-label">行数</span><span id="output-lines" class="stat-value">0</span></span>
+              <span class="stat"><span class="stat-label">字符</span><span id="output-chars" class="stat-value">0</span></span>
+            </footer>
+          </div>
         </section>
       </main>
 

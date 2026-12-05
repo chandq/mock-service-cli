@@ -291,3 +291,49 @@ test('keeps the parsed result when unescape has nothing to do', async ({ page })
   expect(await getJson(page)).toBe('{"a":1}');
   expect(await page.locator('.json-row').count()).toBeGreaterThan(1);
 });
+
+test('generates JSON Schema and TypeScript with copy and download', async ({ page }) => {
+  await page.goto(base);
+  await setJson(page, '{"id":1,"user":{"name":"Ada"},"tags":["a"],"active":true}');
+  await page.locator('#tab-schema').click();
+  await expect(page.locator('#output-state')).toHaveText('已生成');
+  await expect(page.locator('#output-editor .cm-content')).toContainText('https://json-schema.org/draft/2020-12/schema');
+  await expect(page.locator('#output-editor .cm-content')).toContainText('"Root"');
+  await expect(page.locator('#output-editor .cm-content')).toContainText('"user"');
+  await expect(page.locator('#output-editor .cm-content')).not.toHaveAttribute('contenteditable', 'true');
+
+  await page.locator('#tab-typescript').click();
+  await expect(page.locator('#output-state')).toHaveText('已生成');
+  await expect(page.locator('#output-editor .cm-content')).toContainText('export type Root');
+  await expect(page.locator('#output-editor .cm-content')).toContainText('export type RootUser');
+  await expect(page.locator('#output-editor .cm-content')).toContainText('name: string');
+
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#download-output').click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe('types.ts');
+
+  await page.locator('#copy-output').click();
+  await expect(page.locator('#toast')).toContainText('已复制 TypeScript');
+});
+
+test('shows output errors for invalid JSON and generates large results in the worker', async ({ page }) => {
+  await page.goto(base);
+  await setJson(page, '{"broken":}');
+  await page.locator('#tab-schema').click();
+  await expect(page.locator('#output-error')).toBeVisible();
+  await expect(page.locator('#output-state')).toHaveText('错误');
+
+  const payload = JSON.stringify(
+    Array.from({ length: 5000 }, (_, index) => ({ index, value: `item-${index}`, ok: index % 2 === 0 })),
+    null,
+    2
+  );
+  await setJson(page, payload, 900);
+  await expect(page.locator('html')).toHaveAttribute('data-json-worker', 'true');
+  await page.locator('#tab-schema').click();
+  await expect(page.locator('html')).toHaveAttribute('data-json-generate-worker', 'true', { timeout: 10000 });
+  await expect(page.locator('#output-state')).toHaveText('已生成', { timeout: 10000 });
+  await expect(page.locator('#output-editor .cm-content')).toContainText('"index"');
+  await expect(page.locator('#output-editor .cm-content')).toContainText('"value"');
+});

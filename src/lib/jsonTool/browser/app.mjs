@@ -11,6 +11,7 @@ import { json } from '@codemirror/lang-json';
 import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
 import { search, searchKeymap } from '@codemirror/search';
 import { tags } from '@lezer/highlight';
+import { inferSchema, buildTypeScript } from '../schema.js';
 
 const jsonHighlightStyle = HighlightStyle.define([
   { tag: tags.propertyName, class: 'cm-json-key' },
@@ -76,6 +77,11 @@ let editorView = null;
 let suppressEditorChange = false;
 const lineNumberCompartment = new Compartment();
 const wrapCompartment = new Compartment();
+let outputView = null;
+let outputRequestId = 0;
+let outputRequestText = '';
+let outputTimer = null;
+const outputLanguageCompartment = new Compartment();
 
 const ROW_HEIGHT = 22;
 const OVERSCAN = 12;
@@ -185,12 +191,31 @@ const state = {
   theme: storageGet('theme', 'system'),
   split: Number(storageGet('split', '50')),
   parsing: false,
+  parseError: null,
+  view: 'tree',
+  outputKind: 'schema',
+  outputText: '',
+  outputWarnings: [],
+  outputCache: new Map(),
   toastTimer: null
 };
 
 const dom = {
   editorHost: $('#json-editor'),
   lineCount: $('#line-count'),
+  treePane: $('#tree-pane'),
+  treeActions: $('#tree-actions'),
+  outputPane: $('#output-pane'),
+  outputEditorHost: $('#output-editor'),
+  outputKind: $('#output-kind'),
+  outputMeta: $('#output-meta'),
+  outputWarning: $('#output-warning'),
+  outputError: $('#output-error'),
+  outputEmpty: $('#output-empty'),
+  outputState: $('#output-state'),
+  outputLines: $('#output-lines'),
+  outputChars: $('#output-chars'),
+  viewTabs: [$('#tab-tree'), $('#tab-schema'), $('#tab-typescript')],
   treeScroll: $('#tree-scroll'),
   treeRows: $('#tree-rows'),
   treeTop: $('#tree-top'),
@@ -221,6 +246,192 @@ function lineCountOf(text) {
 function renderLineCount() {
   const count = lineCountOf(state.text);
   dom.lineCount.textContent = `${count} 行`;
+}
+
+function ensureOutputView() {
+  if (outputView) return outputView;
+  outputView = new EditorView({
+    parent: dom.outputEditorHost,
+    state: EditorState.create({
+      doc: '',
+      extensions: [
+        EditorState.readOnly.of(true),
+        EditorView.editable.of(false),
+        EditorView.lineWrapping,
+        lineNumbers(),
+        outputLanguageCompartment.of(json()),
+        jsonEditorTheme,
+        EditorView.contentAttributes.of({ 'aria-label': '生成结果' })
+      ]
+    })
+  });
+  return outputView;
+}
+
+function outputKindLabel(kind) {
+  return kind === 'typescript' ? 'TypeScript' : 'JSON Schema';
+}
+
+function setOutputState(label, type) {
+  dom.outputState.textContent = label;
+  dom.outputState.classList.toggle('success', type === 'success');
+  dom.outputState.classList.toggle('error', type === 'error');
+}
+
+function updateOutputMeta(text) {
+  const lines = text ? text.split('\n').length : 0;
+  dom.outputLines.textContent = String(lines);
+  dom.outputChars.textContent = String(text.length);
+  dom.outputMeta.textContent = text ? `${lines} 行 · ${text.length} 字符` : '';
+}
+
+function showOutputEmpty(label = '等待 JSON 数据') {
+  state.outputText = '';
+  dom.outputError.hidden = true;
+  dom.outputWarning.hidden = true;
+  dom.outputEditorHost.hidden = true;
+  dom.outputEmpty.hidden = false;
+  dom.outputEmpty.querySelector('h2').textContent = label;
+  dom.outputEmpty.querySelector('p').textContent = '切换到 JSON Schema 或 TypeScript 后，会根据当前 JSON 自动生成可复制的代码。';
+  setOutputState(label === '等待 JSON 数据' ? '就绪' : '等待 JSON', '');
+  updateOutputMeta('');
+}
+
+function showOutputError(error) {
+  state.outputText = '';
+  const detail =
+    error && Number.isInteger(error.line) && Number.isInteger(error.column)
+      ? `${error.message}（第 ${error.line} 行，第 ${error.column} 列）`
+      : String((error && error.message) || error);
+  dom.outputError.textContent = detail;
+  dom.outputError.hidden = false;
+  dom.outputWarning.hidden = true;
+  dom.outputEmpty.hidden = true;
+  dom.outputEditorHost.hidden = true;
+  dom.outputEmpty.querySelector('h2').textContent = '等待生成结果';
+  setOutputState('错误', 'error');
+  updateOutputMeta('');
+}
+
+function applyOutput(output, warnings, kind) {
+  state.outputText = output;
+  state.outputWarnings = warnings || [];
+  if (!output) {
+    showOutputEmpty();
+    return;
+  }
+  const view = ensureOutputView();
+  view.dispatch({
+    changes: { from: 0, to: view.state.doc.length, insert: output },
+    effects: outputLanguageCompartment.reconfigure(kind === 'schema' ? json() : [])
+  });
+  view.scrollDOM.scrollTop = 0;
+  dom.outputEditorHost.hidden = false;
+  dom.outputEmpty.hidden = true;
+  dom.outputError.hidden = true;
+  if (state.outputWarnings.length) {
+    dom.outputWarning.textContent = state.outputWarnings.join('；');
+    dom.outputWarning.hidden = false;
+  } else {
+    dom.outputWarning.hidden = true;
+    dom.outputWarning.textContent = '';
+  }
+  dom.outputKind.textContent = outputKindLabel(kind);
+  dom.outputPane.setAttribute('aria-labelledby', kind === 'typescript' ? 'tab-typescript' : 'tab-schema');
+  updateOutputMeta(output);
+  setOutputState('已生成', 'success');
+}
+
+function outputOptions() {
+  return { rootName: 'Root', exportTypes: true };
+}
+
+function invalidateOutput() {
+  outputRequestId++;
+  clearTimeout(outputTimer);
+  outputTimer = null;
+  state.outputCache.clear();
+  if (state.view !== 'tree') setOutputState('待更新', '');
+}
+
+function scheduleOutput(kind) {
+  clearTimeout(outputTimer);
+  outputTimer = setTimeout(() => {
+    outputTimer = null;
+    generateOutput(kind);
+  }, 300);
+}
+
+function generateOutput(kind = state.view) {
+  clearTimeout(outputTimer);
+  outputTimer = null;
+  if (kind !== 'schema' && kind !== 'typescript') return;
+  state.outputKind = kind;
+  dom.outputKind.textContent = outputKindLabel(kind);
+  dom.outputPane.setAttribute('aria-labelledby', kind === 'typescript' ? 'tab-typescript' : 'tab-schema');
+  if (!state.text.trim()) {
+    showOutputEmpty('等待 JSON 数据');
+    return;
+  }
+  if (state.parseError) {
+    showOutputError(state.parseError);
+    return;
+  }
+  if (!state.lines.length) {
+    showOutputEmpty('等待 JSON 数据');
+    return;
+  }
+  const key = `${kind}\u0000${state.text}`;
+  const cached = state.outputCache.get(key);
+  if (cached) {
+    applyOutput(cached.output, cached.warnings, kind);
+    return;
+  }
+  setOutputState('生成中', '');
+  if (jsonWorker && !workerDisabled && state.text.length >= WORKER_PARSE_THRESHOLD) {
+    const id = ++outputRequestId;
+    outputRequestText = state.text;
+    jsonWorker.postMessage({ id, type: 'generate', text: state.text, kind, options: outputOptions() });
+    return;
+  }
+  try {
+    const inferred = inferSchema(core.parseLossless(state.text), outputOptions());
+    let output;
+    let warnings = inferred.warnings;
+    if (kind === 'typescript') {
+      const generated = buildTypeScript(inferred.schema, outputOptions());
+      output = generated.output;
+      warnings = [...warnings, ...generated.warnings];
+    } else {
+      output = `${JSON.stringify(inferred.schema, null, 2)}\n`;
+    }
+    state.outputCache.set(key, { output, warnings });
+    if (state.outputCache.size > 4) state.outputCache.delete(state.outputCache.keys().next().value);
+    applyOutput(output, warnings, kind);
+  } catch (error) {
+    showOutputError(error);
+  }
+}
+
+function setView(view) {
+  if (!['tree', 'schema', 'typescript'].includes(view)) return;
+  state.view = view;
+  dom.treePane.hidden = view !== 'tree';
+  dom.outputPane.hidden = view === 'tree';
+  dom.treeActions.hidden = view !== 'tree';
+  dom.viewTabs.forEach((tab, index) => {
+    const active = (view === 'tree' && index === 0) || (view === 'schema' && index === 1) || (view === 'typescript' && index === 2);
+    tab.classList.toggle('is-active', active);
+    tab.setAttribute('aria-selected', String(active));
+    tab.tabIndex = active ? 0 : -1;
+  });
+  if (view === 'tree') {
+    paintRows();
+  } else {
+    clearTimeout(outputTimer);
+    outputTimer = null;
+    generateOutput(view);
+  }
 }
 
 function createJsonEditor() {
@@ -257,6 +468,7 @@ function createJsonEditor() {
           if (!update.docChanged || suppressEditorChange) return;
           state.text = update.state.doc.toString();
           renderLineCount();
+          invalidateOutput();
           scheduleParse();
         }),
         jsonEditorTheme
@@ -284,6 +496,7 @@ function setEditorValue(value, options = {}) {
   suppressEditorChange = false;
   state.text = value;
   renderLineCount();
+  invalidateOutput();
   if (options.immediate !== false) parseCurrent();
   else scheduleParse();
   if (options.focus) editorView.focus();
@@ -365,6 +578,7 @@ function resetState() {
   state.matchSet = new Set();
   state.currentMatch = -1;
   state.activeIndex = 0;
+  state.parseError = null;
   state.search = '';
   dom.searchInput.value = '';
   dom.searchCount.textContent = '';
@@ -372,6 +586,7 @@ function resetState() {
   updateEmptyAndTree();
   renderStats();
   setParseState('就绪', 'success');
+  if (state.view !== 'tree') showOutputEmpty();
 }
 
 let jsonWorker = null;
@@ -394,6 +609,7 @@ function setupWorker() {
       jsonWorker = null;
       setToast('后台解析不可用，已切换为同步模式', 'error');
       parseCurrent();
+      if (state.view !== 'tree') generateOutput(state.view);
     });
   } catch {
     jsonWorker = null;
@@ -402,6 +618,16 @@ function setupWorker() {
 
 function handleWorkerMessage(event) {
   const data = event.data || {};
+  if (data.type === 'generate') {
+    if (data.id !== outputRequestId || state.text !== outputRequestText) return;
+    if (!data.ok) {
+      showOutputError(data.error);
+      return;
+    }
+    document.documentElement.dataset.jsonGenerateWorker = 'true';
+    applyOutput(data.output, data.warnings || [], state.outputKind);
+    return;
+  }
   if (data.type !== 'parse' || data.id !== parseRequestId) return;
   if (state.text !== parseRequestText) return;
   if (!data.ok) {
@@ -413,6 +639,7 @@ function handleWorkerMessage(event) {
 }
 
 function applyParseError(error) {
+  state.parseError = error;
   state.root = null;
   state.containerPaths = [];
   state.lines = [];
@@ -420,9 +647,11 @@ function applyParseError(error) {
   renderStats();
   dom.treeRows.replaceChildren();
   showError(error);
+  if (state.view !== 'tree') showOutputError(error);
 }
 
 function applyParsedResult(result, containerPaths) {
+  state.parseError = null;
   state.root = result.root;
   state.containerPaths = containerPaths;
   state.lines = result.lines;
@@ -448,6 +677,7 @@ function applyParsedResult(result, containerPaths) {
     }
   }
   renderTree();
+  if (state.view !== 'tree') scheduleOutput(state.view);
 }
 
 function parseCurrentSync() {
@@ -886,6 +1116,43 @@ function setupTreeKeyboard() {
   });
 }
 
+function setupViewTabs() {
+  const views = ['tree', 'schema', 'typescript'];
+  dom.viewTabs.forEach((tab, index) => {
+    tab.addEventListener('click', () => setView(views[index]));
+    tab.addEventListener('keydown', event => {
+      let next = index;
+      if (event.key === 'ArrowRight') next = (index + 1) % views.length;
+      else if (event.key === 'ArrowLeft') next = (index - 1 + views.length) % views.length;
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = views.length - 1;
+      else return;
+      event.preventDefault();
+      setView(views[next]);
+      dom.viewTabs[next].focus();
+    });
+  });
+  $('#copy-output').addEventListener('click', () => {
+    if (!state.outputText) {
+      setToast('当前没有可复制的生成结果', 'error');
+      return;
+    }
+    copyText(state.outputText, `已复制 ${outputKindLabel(state.outputKind)}`);
+  });
+  $('#download-output').addEventListener('click', () => {
+    if (!state.outputText) {
+      setToast('当前没有可下载的生成结果', 'error');
+      return;
+    }
+    const isSchema = state.outputKind === 'schema';
+    downloadBlob(
+      new Blob([state.outputText], { type: isSchema ? 'application/json' : 'text/plain' }),
+      isSchema ? 'schema.json' : 'types.ts'
+    );
+    setToast(`已下载 ${isSchema ? 'schema.json' : 'types.ts'}`);
+  });
+}
+
 function setupActions() {
   $('#format').addEventListener('click', () => {
     try {
@@ -1069,6 +1336,7 @@ function boot() {
   renderLineCount();
   setupWorker();
   createJsonEditor();
+  setupViewTabs();
   setupSplitter();
   setupTreeKeyboard();
   setupActions();
