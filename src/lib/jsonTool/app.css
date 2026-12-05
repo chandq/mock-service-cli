@@ -437,69 +437,51 @@ button:disabled {
 .editor-body {
   flex: 1 1 auto;
   min-block-size: 0;
-  display: grid;
-  grid-template-columns: var(--line-width) minmax(0, 1fr);
   overflow: hidden;
   background: var(--surface);
 }
-.line-gutter {
-  grid-column: 1;
-  position: relative;
-  overflow: hidden;
-  border-inline-end: 1px solid var(--border);
-  background: var(--surface-2);
-  color: var(--muted);
-  font-family: var(--mono);
-  font-size: 12px;
-  line-height: var(--row-height);
-  text-align: end;
-  user-select: none;
-  contain: strict;
-}
-.line-inner {
-  position: absolute;
-  inset-block-start: 12px;
-  inset-inline: 0;
-  display: block;
-}
-.gutter-line {
-  display: block;
-  padding-inline-end: 9px;
-  block-size: var(--row-height);
-}
-.json-input {
-  grid-column: 2;
-  inline-size: 100%;
+.json-editor {
   block-size: 100%;
-  min-block-size: 220px;
-  margin: 0;
-  padding: 12px 14px;
-  border: 0;
-  border-radius: 0;
-  outline: none;
-  resize: vertical;
-  background: transparent;
-  color: var(--text);
-  caret-color: var(--accent);
-  font-family: var(--mono);
-  font-size: 13px;
-  line-height: var(--row-height);
-  tab-size: 2;
-  white-space: pre;
+  min-block-size: 0;
+}
+.json-editor .cm-editor {
+  block-size: 100%;
+}
+.json-editor .cm-scroller {
   overflow: auto;
 }
-.json-input::placeholder {
+.json-editor .cm-content {
+  min-block-size: 100%;
+}
+.json-editor .cm-search {
+  font-family: var(--sans);
+  font-size: 12px;
+}
+.json-editor .cm-textfield {
+  min-block-size: 28px;
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+.json-editor .cm-button {
+  min-block-size: 28px;
+  padding: 3px 9px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.json-editor .cm-button:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-3);
+}
+.json-editor .cm-panel.cm-search label {
   color: var(--muted);
-  opacity: 0.75;
-}
-body.no-line-numbers .editor-body {
-  grid-template-columns: minmax(0, 1fr);
-}
-body.no-line-numbers .json-input {
-  grid-column: 1;
-}
-body.no-line-numbers .line-gutter {
-  display: none;
 }
 
 .search-bar {
@@ -971,4 +953,20 @@ body.wrap-values .json-row.current-match .row-actions {
 }
 body.wrap-values .tree-scroll {
   overflow-x: hidden;
+}
+
+.cm-json-key {
+  color: var(--syntax-key);
+}
+.cm-json-string {
+  color: var(--syntax-string);
+}
+.cm-json-number {
+  color: var(--syntax-number);
+}
+.cm-json-keyword {
+  color: var(--syntax-keyword);
+}
+.cm-json-punct {
+  color: var(--syntax-punct);
 }

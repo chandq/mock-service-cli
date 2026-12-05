@@ -8,6 +8,15 @@ let cli;
 let cliOutput = '';
 let base;
 
+async function setJson(page, value, wait = 450) {
+  await page.evaluate(next => window.__jsonTool.setValue(next), value);
+  await page.waitForTimeout(wait);
+}
+
+async function getJson(page) {
+  return page.evaluate(() => window.__jsonTool.getValue());
+}
+
 function getFreePort() {
   return new Promise((resolve, reject) => {
     const server = net.createServer();
@@ -91,18 +100,19 @@ test('parses, formats, searches, and collapses JSON without console errors', asy
   expect(await page.locator('.app-header').evaluate(node => node.getBoundingClientRect().height)).toBeLessThan(50);
   expect(await page.locator('.editor-panel').evaluate(node => node.getBoundingClientRect().top)).toBeLessThan(75);
 
-  await page.locator('#json-input').fill('{"a":1,"b":[true,null,"x"]}');
-  await page.waitForTimeout(450);
+  await expect(page.locator('.cm-editor')).toBeVisible();
+  await expect(page.locator('.cm-lineNumbers')).toBeVisible();
+
+  await setJson(page, '{"a":1,"b":[true,null,"x"]}');
   await expect(page.locator('#stat-nodes')).toHaveText('8');
 
-  await page.locator('#json-input').fill('{"a":}');
-  await page.waitForTimeout(450);
+  await setJson(page, '{"a":}');
   await expect(page.locator('#parse-error')).toBeVisible();
 
-  await page.locator('#json-input').fill('{"a":1,"b":[true,null,"x"]}');
-  await page.waitForTimeout(450);
+  await setJson(page, '{"a":1,"b":[true,null,"x"]}');
   await page.locator('#format').click();
-  await expect(page.locator('#json-input')).toHaveValue(/\n {2}"a": 1/);
+  await page.waitForTimeout(150);
+  expect(await getJson(page)).toMatch(/\n {2}"a": 1/);
 
   await page.locator('#search-input').fill('true');
   await page.waitForTimeout(350);
@@ -117,8 +127,9 @@ test('parses, formats, searches, and collapses JSON without console errors', asy
   await page.locator('#show-line-numbers').uncheck();
   await expect(page.locator('body')).toHaveClass(/no-line-numbers/);
   await expect(page.locator('.line-no')).toHaveCount(0);
+  await expect(page.locator('.cm-lineNumbers')).toHaveCount(0);
   const panelWidth = await page.locator('.editor-panel').evaluate(node => node.getBoundingClientRect().width);
-  const inputWidth = await page.locator('#json-input').evaluate(node => node.getBoundingClientRect().width);
+  const inputWidth = await page.locator('.cm-editor').evaluate(node => node.getBoundingClientRect().width);
   expect(inputWidth).toBeGreaterThan(panelWidth * 0.8);
   await page.locator('#show-line-numbers').check();
 
@@ -157,20 +168,15 @@ test('virtualizes documents, preserves scroll position, and locates search match
     null,
     2
   );
-  await page.evaluate(value => {
-    const input = document.querySelector('#json-input');
-    input.value = value;
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-  }, payload);
-  await page.waitForTimeout(900);
+  await setJson(page, payload, 900);
   await expect(page.locator('html')).toHaveAttribute('data-json-worker', 'true');
   await expect(page.locator('#line-count')).toHaveText('25002 行');
   const rendered = await page.locator('.json-row').count();
   expect(rendered).toBeGreaterThan(0);
   expect(rendered).toBeLessThan(150);
-  const gutter = await page.locator('.gutter-line').count();
+  const gutter = await page.locator('.cm-lineNumbers .cm-gutterElement').count();
   expect(gutter).toBeGreaterThan(0);
-  expect(gutter).toBeLessThan(100);
+  expect(gutter).toBeLessThan(200);
 
   await page.locator('#tree-scroll').evaluate(node => {
     node.scrollTop = 800;
@@ -179,9 +185,8 @@ test('virtualizes documents, preserves scroll position, and locates search match
   await page.waitForTimeout(100);
   const beforeEdit = await page.locator('#tree-scroll').evaluate(node => node.scrollTop);
   expect(beforeEdit).toBeGreaterThan(0);
-  await page.locator('#json-input').press('End');
-  await page.locator('#json-input').press('Enter');
-  await page.waitForTimeout(700);
+  const currentValue = await getJson(page);
+  await setJson(page, `${currentValue}\n`, 700);
   const afterEdit = await page.locator('#tree-scroll').evaluate(node => node.scrollTop);
   expect(afterEdit).toBe(beforeEdit);
 
@@ -190,6 +195,11 @@ test('virtualizes documents, preserves scroll position, and locates search match
   await expect(page.locator('#search-count')).toHaveText('1/1 结果');
   await expect(page.locator('.current-match')).toHaveCount(1);
   expect(await page.locator('#tree-scroll').evaluate(node => node.scrollTop)).toBeGreaterThan(0);
+
+  await page.locator('#collapse-all').click();
+  await expect(page.locator('.json-row')).toHaveCount(1);
+  await expect(page.locator('#tree-scroll')).toBeVisible();
+  await expect(page.locator('#stat-nodes')).toHaveText('1');
 });
 
 test('optionally wraps long values and restores single-line mode', async ({ page }) => {
@@ -199,8 +209,7 @@ test('optionally wraps long values and restores single-line mode', async ({ page
     null,
     2
   );
-  await page.locator('#json-input').fill(payload);
-  await page.waitForTimeout(450);
+  await setJson(page, payload);
   await page.locator('#show-line-numbers').uncheck();
   await page.locator('#wrap-values').check();
   await page.waitForTimeout(200);
@@ -233,8 +242,7 @@ test('optionally wraps long values and restores single-line mode', async ({ page
 
 test('shows the current search position and updates it when navigating', async ({ page }) => {
   await page.goto(base);
-  await page.locator('#json-input').fill('{"title":"needle","items":["needle","other","needle"],"nested":{"needle":true}}');
-  await page.waitForTimeout(450);
+  await setJson(page, '{"title":"needle","items":["needle","other","needle"],"nested":{"needle":true}}');
   await page.locator('#search-input').fill('needle');
   await page.waitForTimeout(350);
   await expect(page.locator('#search-count')).toHaveText(/^1\/[2-9]\d* 结果$/);
@@ -248,4 +256,16 @@ test('shows the current search position and updates it when navigating', async (
   await page.locator('#search-input').fill('does-not-exist');
   await page.waitForTimeout(350);
   await expect(page.locator('#search-count')).toHaveText('0 个结果');
+});
+
+test('provides CodeMirror editor line numbers and built-in search', async ({ page }) => {
+  await page.goto(base);
+  await expect(page.locator('.cm-editor')).toBeVisible();
+  await expect(page.locator('.cm-lineNumbers')).toBeVisible();
+  await page.evaluate(() => window.__jsonTool.focus());
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+f' : 'Control+f');
+  await expect(page.locator('.cm-search')).toBeVisible();
+  await expect(page.locator('.cm-search input[name="search"]')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.cm-search')).toHaveCount(0);
 });

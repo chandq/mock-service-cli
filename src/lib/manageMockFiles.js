@@ -8,7 +8,7 @@
 const fsa = require('fs-extra');
 const fs = require('fs');
 const path = require('path');
-const isEqual = require('lodash/isEqual');
+const { isEqual } = require('sculp-js/isEqual');
 const colors = require('colors/safe');
 const {
   getFileLatestContent,

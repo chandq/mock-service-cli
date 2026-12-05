@@ -1,8 +1,81 @@
-/* global Blob, Event, ResizeObserver, Worker, clearTimeout, document, navigator, requestAnimationFrame, setTimeout, window */
+/* global Blob, ResizeObserver, Worker, clearTimeout, document, navigator, requestAnimationFrame, setTimeout, window */
 import core from '../core.js';
 import { debounce, throttle } from 'sculp-js/func';
 import { downloadBlob } from 'sculp-js/download';
 import { formatDate } from 'sculp-js/date';
+import { Compartment, EditorState } from '@codemirror/state';
+import { EditorView, highlightActiveLine, keymap, lineNumbers } from '@codemirror/view';
+import { defaultKeymap, history, historyKeymap, indentWithTab, redo } from '@codemirror/commands';
+import { HighlightStyle, bracketMatching, indentOnInput, syntaxHighlighting } from '@codemirror/language';
+import { json } from '@codemirror/lang-json';
+import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
+import { search, searchKeymap } from '@codemirror/search';
+import { tags } from '@lezer/highlight';
+
+const jsonHighlightStyle = HighlightStyle.define([
+  { tag: tags.propertyName, class: 'cm-json-key' },
+  { tag: tags.string, class: 'cm-json-string' },
+  { tag: tags.number, class: 'cm-json-number' },
+  { tag: [tags.bool, tags.null, tags.keyword], class: 'cm-json-keyword' },
+  { tag: [tags.punctuation, tags.bracket, tags.squareBracket, tags.brace], class: 'cm-json-punct' }
+]);
+
+const jsonEditorTheme = EditorView.theme({
+  '&': {
+    height: '100%',
+    color: 'var(--text)',
+    backgroundColor: 'transparent'
+  },
+  '&.cm-focused': { outline: 'none' },
+  '.cm-scroller': {
+    fontFamily: 'var(--mono)',
+    fontSize: '13px',
+    lineHeight: '22px',
+    overflow: 'auto'
+  },
+  '.cm-content': {
+    padding: '12px 0',
+    minHeight: '100%',
+    caretColor: 'var(--accent)'
+  },
+  '.cm-line': { padding: '0 14px' },
+  '.cm-gutters': {
+    backgroundColor: 'var(--surface-2)',
+    color: 'var(--muted)',
+    border: 'none',
+    borderInlineEnd: '1px solid var(--border)'
+  },
+  '.cm-lineNumbers .cm-gutterElement': {
+    minWidth: '44px',
+    padding: '0 9px 0 10px'
+  },
+  '.cm-activeLine': { backgroundColor: 'var(--surface-2)' },
+  '.cm-activeLineGutter': { backgroundColor: 'var(--surface-3)' },
+  '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--accent)' },
+  '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection': {
+    backgroundColor: 'var(--accent-soft)'
+  },
+  '.cm-panels': {
+    backgroundColor: 'var(--surface-2)',
+    color: 'var(--text)'
+  },
+  '.cm-panels.cm-panels-top': { borderBottom: '1px solid var(--border)' },
+  '.cm-searchMatch': {
+    backgroundColor: 'var(--mark-soft)',
+    outline: '1px solid var(--warning)'
+  },
+  '.cm-searchMatch.cm-searchMatch-selected': { backgroundColor: 'var(--mark)' },
+  '.cm-selectionMatch': { backgroundColor: 'var(--accent-soft)' },
+  '.cm-tooltip': {
+    backgroundColor: 'var(--surface)',
+    border: '1px solid var(--border)'
+  }
+});
+
+let editorView = null;
+let suppressEditorChange = false;
+const lineNumberCompartment = new Compartment();
+const wrapCompartment = new Compartment();
 
 const ROW_HEIGHT = 22;
 const OVERSCAN = 12;
@@ -116,9 +189,7 @@ const state = {
 };
 
 const dom = {
-  input: $('#json-input'),
-  lineNumbers: $('#line-numbers'),
-  lineNumbersInner: null,
+  editorHost: $('#json-editor'),
   lineCount: $('#line-count'),
   treeScroll: $('#tree-scroll'),
   treeRows: $('#tree-rows'),
@@ -143,14 +214,6 @@ const dom = {
   }
 };
 
-function ensureGutterInner() {
-  if (!dom.lineNumbersInner) {
-    dom.lineNumbersInner = element('div', 'line-inner');
-    dom.lineNumbers.appendChild(dom.lineNumbersInner);
-  }
-  return dom.lineNumbersInner;
-}
-
 function lineCountOf(text) {
   return text.split('\n').length;
 }
@@ -160,25 +223,70 @@ function renderLineCount() {
   dom.lineCount.textContent = `${count} 行`;
 }
 
-function textareaScrollTop() {
-  return dom.input.scrollTop || 0;
+function createJsonEditor() {
+  editorView = new EditorView({
+    parent: dom.editorHost,
+    state: EditorState.create({
+      doc: state.text,
+      extensions: [
+        lineNumberCompartment.of(state.showLineNumbers ? lineNumbers() : []),
+        wrapCompartment.of(state.wrap ? EditorView.lineWrapping : []),
+        json(),
+        syntaxHighlighting(jsonHighlightStyle),
+        bracketMatching(),
+        highlightActiveLine(),
+        history(),
+        indentOnInput(),
+        closeBrackets(),
+        search(),
+        keymap.of([
+          { key: 'Mod-Shift-z', run: redo },
+          ...closeBracketsKeymap,
+          ...defaultKeymap,
+          ...historyKeymap,
+          ...searchKeymap,
+          indentWithTab
+        ]),
+        EditorState.tabSize.of(2),
+        EditorView.contentAttributes.of({
+          'aria-label': 'JSON 输入',
+          spellcheck: 'false',
+          autocapitalize: 'off'
+        }),
+        EditorView.updateListener.of(update => {
+          if (!update.docChanged || suppressEditorChange) return;
+          state.text = update.state.doc.toString();
+          renderLineCount();
+          scheduleParse();
+        }),
+        jsonEditorTheme
+      ]
+    })
+  });
+
+  window.__jsonTool = {
+    getValue: () => editorView.state.doc.toString(),
+    setValue: value => setEditorValue(value),
+    focus: () => editorView.focus()
+  };
 }
 
-function renderGutter() {
-  if (!state.showLineNumbers) return;
-  const totalLines = lineCountOf(state.text);
-  const viewport = Math.max(dom.input.clientHeight, 1);
-  const start = Math.max(0, Math.floor(textareaScrollTop() / ROW_HEIGHT) - 4);
-  const visible = Math.ceil(viewport / ROW_HEIGHT) + 8;
-  const end = Math.min(totalLines, start + visible);
-  const inner = ensureGutterInner();
-  const fragment = document.createDocumentFragment();
-  for (let line = start; line < end; line++) {
-    fragment.appendChild(element('span', 'gutter-line', String(line + 1)));
+function setEditorValue(value, options = {}) {
+  if (!editorView) {
+    state.text = value;
+    renderLineCount();
+    return;
   }
-  inner.replaceChildren(fragment);
-  inner.style.transform = `translateY(${start * ROW_HEIGHT - textareaScrollTop()}px)`;
-  inner.style.blockSize = `${Math.max(0, end - start) * ROW_HEIGHT}px`;
+  suppressEditorChange = true;
+  editorView.dispatch({
+    changes: { from: 0, to: editorView.state.doc.length, insert: value }
+  });
+  suppressEditorChange = false;
+  state.text = value;
+  renderLineCount();
+  if (options.immediate !== false) parseCurrent();
+  else scheduleParse();
+  if (options.focus) editorView.focus();
 }
 
 function setParseState(label, type) {
@@ -324,6 +432,7 @@ function applyParsedResult(result, containerPaths) {
     storageSet('wrap', false);
     $('#wrap-values').checked = false;
     document.body.classList.remove('wrap-values');
+    editorView?.dispatch({ effects: wrapCompartment.reconfigure([]) });
     setToast(`换行模式最多支持 ${WRAP_LINE_LIMIT} 行，已保持虚拟滚动`, 'error');
   }
   state.activeIndex = clamp(state.activeIndex, 0, Math.max(0, result.lines.length - 1));
@@ -384,16 +493,7 @@ function scheduleParse() {
 const debouncedParse = debounce(parseCurrent, 300);
 
 function setInputValue(value, options = {}) {
-  state.text = value;
-  dom.input.value = value;
-  renderLineCount();
-  renderGutter();
-  if (options.immediate !== false) {
-    parseCurrent();
-    dom.input.focus();
-  } else {
-    scheduleParse();
-  }
+  setEditorValue(value, options);
 }
 
 function scrollToIndex(index, align = 'center') {
@@ -611,8 +711,10 @@ function paintRows() {
   delete dom.treeRows.dataset.wrap;
   const total = state.lines.length;
   const viewport = Math.max(dom.treeScroll.clientHeight, ROW_HEIGHT);
+  const maxScrollTop = Math.max(0, total * ROW_HEIGHT - dom.treeScroll.clientHeight);
+  if (dom.treeScroll.scrollTop > maxScrollTop) dom.treeScroll.scrollTop = maxScrollTop;
   const scrollTop = dom.treeScroll.scrollTop;
-  const start = Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - OVERSCAN);
+  const start = Math.min(Math.max(0, total - 1), Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - OVERSCAN));
   const end = Math.min(total, start + Math.ceil(viewport / ROW_HEIGHT) + OVERSCAN * 2);
   dom.treeTop.style.height = `${start * ROW_HEIGHT}px`;
   dom.treeBottom.style.height = `${Math.max(0, total - end) * ROW_HEIGHT}px`;
@@ -637,8 +739,12 @@ function renderTree() {
     dom.treeRows.replaceChildren();
     paintRows();
   }
-  if (scrollTop && dom.treeScroll.scrollTop !== scrollTop) {
-    dom.treeScroll.scrollTop = scrollTop;
+  const maxScrollTop = state.wrap
+    ? Math.max(0, dom.treeScroll.scrollHeight - dom.treeScroll.clientHeight)
+    : Math.max(0, state.lines.length * ROW_HEIGHT - dom.treeScroll.clientHeight);
+  const targetScroll = Math.min(scrollTop, maxScrollTop);
+  if (dom.treeScroll.scrollTop !== targetScroll) {
+    dom.treeScroll.scrollTop = targetScroll;
     paintRows();
   }
   renderStats();
@@ -740,29 +846,6 @@ function setupSplitter() {
     }
   });
   dom.splitter.addEventListener('dblclick', () => setSplit(50));
-}
-
-function setupEditor() {
-  dom.input.addEventListener('input', () => {
-    state.text = dom.input.value;
-    renderLineCount();
-    renderGutter();
-    scheduleParse();
-  });
-  dom.input.addEventListener('scroll', () => {
-    renderGutter();
-  });
-  dom.input.addEventListener('keydown', event => {
-    if (event.key === 'Tab') {
-      event.preventDefault();
-      const start = dom.input.selectionStart;
-      const end = dom.input.selectionEnd;
-      const value = dom.input.value;
-      dom.input.value = `${value.slice(0, start)}  ${value.slice(end)}`;
-      dom.input.selectionStart = dom.input.selectionEnd = start + 2;
-      dom.input.dispatchEvent(new Event('input'));
-    }
-  });
 }
 
 function setupTreeKeyboard() {
@@ -891,7 +974,9 @@ function setupActions() {
     state.showLineNumbers = event.target.checked;
     document.body.classList.toggle('no-line-numbers', !state.showLineNumbers);
     storageSet('showLineNumbers', state.showLineNumbers);
-    renderGutter();
+    editorView?.dispatch({
+      effects: lineNumberCompartment.reconfigure(state.showLineNumbers ? lineNumbers() : [])
+    });
     renderTree();
   });
   $('#wrap-values').addEventListener('change', event => {
@@ -903,6 +988,9 @@ function setupActions() {
     state.wrap = event.target.checked;
     document.body.classList.toggle('wrap-values', state.wrap);
     storageSet('wrap', state.wrap);
+    editorView?.dispatch({
+      effects: wrapCompartment.reconfigure(state.wrap ? EditorView.lineWrapping : [])
+    });
     renderTree();
   });
   $('#show-node-actions').addEventListener('change', event => {
@@ -957,22 +1045,19 @@ function setupActions() {
 
 function setupResponsive() {
   const resize = () => {
-    renderGutter();
     paintRows();
   };
   window.addEventListener('resize', throttle(resize, 100));
   if (typeof ResizeObserver === 'function') {
     const observer = new ResizeObserver(throttle(() => {
-      renderGutter();
       paintRows();
     }, 50));
     observer.observe(dom.treeScroll);
-    observer.observe(dom.input);
+    observer.observe(dom.editorHost);
   }
 }
 
 function boot() {
-  dom.input.value = SAMPLE;
   state.text = SAMPLE;
   document.body.classList.toggle('no-line-numbers', !state.showLineNumbers);
   document.body.classList.toggle('wrap-values', state.wrap);
@@ -983,16 +1068,14 @@ function boot() {
   applyTheme(state.theme);
   renderLineCount();
   setupWorker();
-  setupEditor();
+  createJsonEditor();
   setupSplitter();
   setupTreeKeyboard();
   setupActions();
   setupResponsive();
   parseCurrent();
-  renderGutter();
   requestAnimationFrame(() => {
     paintRows();
-    renderGutter();
   });
 }
 
