@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [4.15.0](https://github.com/chandq/mock-service-cli/compare/v4.14.0...v4.15.0) (2026-12-05)
+
+
+### Features
+
+* **json-tool:** use CodeMirror 6 for the JSON editor ([584e32f](https://github.com/chandq/mock-service-cli/commit/584e32fe221ab162266ef086c5eeb7df50f1edc8))
+
+
+### Bug Fixes
+
+* **json-tool:** preserve result when unescape is a no-op ([eb7020e](https://github.com/chandq/mock-service-cli/commit/eb7020ed05e5d240fb365c86bf6cef44d1ebf0b9))
+* upgrade esbuild ([e4b5193](https://github.com/chandq/mock-service-cli/commit/e4b519306e01990aa5aacdd902a932481068595e))
+
 ## [4.14.0](https://github.com/chandq/mock-service-cli/compare/v4.13.1...v4.14.0) (2026-12-03)
 
 
