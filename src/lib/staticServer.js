@@ -3,7 +3,7 @@ const { closeSync, existsSync, lstatSync, openSync, promises: fsPromises, readFi
 const path = require('path');
 const http = require('http');
 const https = require('https');
-const mime = require('mime');
+const mime = require('mime-types');
 const { spawn } = require('child_process');
 const chokidar = require('chokidar');
 const { createProxyMiddleware } = require('http-proxy-middleware');

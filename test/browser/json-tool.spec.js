@@ -269,3 +269,25 @@ test('provides CodeMirror editor line numbers and built-in search', async ({ pag
   await page.keyboard.press('Escape');
   await expect(page.locator('.cm-search')).toHaveCount(0);
 });
+
+test('keeps the parsed result when unescape has nothing to do', async ({ page }) => {
+  await page.goto(base);
+  await setJson(page, '{"a":1,"b":[true,null]}');
+  const before = await page.locator('.json-row').count();
+  await expect(page.locator('#parse-error')).toBeHidden();
+
+  await page.locator('#unescape').click();
+  await expect(page.locator('#parse-error')).toBeHidden();
+  await expect(page.locator('#toast')).toContainText('已保留当前内容');
+  expect(await page.locator('.json-row').count()).toBe(before);
+
+  await page.locator('#unescape').click();
+  await expect(page.locator('#parse-error')).toBeHidden();
+  expect(await page.locator('.json-row').count()).toBe(before);
+
+  await setJson(page, JSON.stringify('{"a":1}'));
+  await page.locator('#unescape').click();
+  await expect(page.locator('#parse-error')).toBeHidden();
+  expect(await getJson(page)).toBe('{"a":1}');
+  expect(await page.locator('.json-row').count()).toBeGreaterThan(1);
+});

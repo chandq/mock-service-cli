@@ -1,7 +1,6 @@
 /* this test suit is complete  2021-10-25 */
 
 const test = require('tap').test;
-const request = require('request');
 const path = require('path');
 const spawn = require('child_process').spawn;
 const portfinder = require('portfinder');
@@ -27,15 +26,20 @@ function checkServerIsRunning(url, msg, t, _cb) {
   t.pass('http-server started');
   const cb = _cb || (() => {});
 
-  request(url, (err, res) => {
-    if (!err && res.statusCode !== 500) {
-      t.pass('a successful request from the server was made');
-      cb(null, res);
-    } else {
+  fetch(url)
+    .then(res => {
+      if (res.status !== 500) {
+        t.pass('a successful request from the server was made');
+        cb(null, res);
+        return;
+      }
       t.fail(`the server could not be reached @ ${url}`);
-      cb(err);
-    }
-  });
+      cb(new Error(`Unexpected status ${res.status}`));
+    })
+    .catch(error => {
+      t.fail(`the server could not be reached @ ${url}`);
+      cb(error);
+    });
 }
 
 function tearDown(ps, t) {

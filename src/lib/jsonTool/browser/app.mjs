@@ -923,8 +923,8 @@ function setupActions() {
       setInputValue(core.unescapeJson(state.text));
       setToast('取消转义成功');
     } catch (error) {
-      showError(error);
-      setToast(`取消转义失败：${error.message}`, 'error');
+      // Do not hide the current valid tree for a no-op unescape attempt.
+      setToast(`${error.message || '当前内容不是已转义的字符串'}，已保留当前内容`, 'error');
     }
   });
   $('#clear').addEventListener('click', () => {

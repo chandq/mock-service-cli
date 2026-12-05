@@ -270,7 +270,11 @@ module.exports = {
 
 ### 引入 Mock.js
 
-可以使用 [Mock.js](http://mockjs.com/) 生成模拟数据：
+可以在业务工程中安装 [Mock.js](http://mockjs.com/) 来生成模拟数据，CLI 本身不绑定该依赖：
+
+```bash
+npm install --save-dev mockjs
+```
 
 ```javascript
 const mockjs = require('mockjs');
