@@ -318,6 +318,33 @@ JSON Studio 还提供 `JSON Schema` 和 `TypeScript` 输出页：根据当前 JS
 
 默认仅本机访问；`--host` 控制局域网访问。此模式与 Mock、静态服务、文件浏览器、API Client 和归档命令互斥，需要同时运行时请分别启动并使用不同端口。页面不使用认证，也不读取本地文件。
 
+## 离线安装 Ultra 包
+
+内网环境可以在外网生成自包含的 Ultra tgz，再拷贝到内网安装。目标机器只需要已安装 Node.js（>=18），无需访问 npm registry：
+
+```bash
+# 外网：构建并生成 release/mock-service-cli-ultra-<version>.tgz
+npm ci
+npm run package:ultra:offline
+
+# 内网：安装 tgz
+npm install -g ./mock-service-cli-ultra-<version>.tgz
+
+# 验证
+mock-service-cli --version
+mock-service-cli -j --open
+```
+
+tgz 内已经包含 Ultra 版的全部运行时依赖和 7-Zip/WASM 资源，安装时使用 `--offline` 也不需要下载依赖：
+
+```bash
+npm install -g --offline ./mock-service-cli-ultra-<version>.tgz
+```
+
+> 安装本地 tgz 时路径必须以 `./` 或绝对路径开头。`npm install -g release/foo.tgz` 会被 npm 当作 GitHub 简写 `release/foo`，从而尝试访问 GitHub。
+
+GitHub Actions 的 `Offline ultra package` workflow 会在手动触发或推送 `v*` tag 时生成该 tgz，并作为 artifact/Release asset 上传。
+
 ## 🎨 API 概览页面
 
 现代化的 Web 界面，用于展示和测试所有已注册的 Mock API 接口。

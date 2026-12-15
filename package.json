@@ -36,7 +36,8 @@
     "test:browser": "playwright test",
     "test:api-client": "tap --no-coverage test/apiClient*.test.js",
     "prestart:src": "npm run build",
-    "pretest:browser": "npm run build"
+    "pretest:browser": "npm run build",
+    "package:ultra:offline": "node ./scripts/package-offline.js"
   },
   "files": [
     "bin",

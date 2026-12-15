@@ -41,7 +41,7 @@ const capabilities = {
 };
 const RAR_EXTRACT_WORKER = `
   const { parentPort, workerData } = require('worker_threads');
-  const { createExtractorFromFile } = require('node-unrar-js');
+  const { createExtractorFromFile } = require(workerData.unrarModulePath);
   (async () => {
     const extractor = await createExtractorFromFile({ filepath: workerData.sourcePath, targetPath: workerData.targetPath });
     const extracted = extractor.extract();
@@ -281,7 +281,10 @@ async function listEntries(fullPath) {
 
 async function extractRar(job, sourcePath, targetPath) {
   await new Promise((resolve, reject) => {
-    const worker = new Worker(RAR_EXTRACT_WORKER, { eval: true, workerData: { sourcePath, targetPath } });
+    const worker = new Worker(RAR_EXTRACT_WORKER, {
+      eval: true,
+      workerData: { sourcePath, targetPath, unrarModulePath: require.resolve('node-unrar-js') }
+    });
     let settled = false;
     const finish = (callback, value) => {
       if (settled) return;
