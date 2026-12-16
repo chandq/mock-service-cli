@@ -1,6 +1,7 @@
 const { existsSync, readFileSync } = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
+const banner = require('./banner');
 
 const root = path.resolve(__dirname, '..');
 const editions = {
@@ -60,6 +61,10 @@ Object.entries(editions).forEach(([edition, expectations]) => {
     if (!packedNames.includes(`dist/${asset}`)) fail(`${edition} package is missing ${asset}`);
   }
   const runtime = readFileSync(path.join(directory, 'dist/runtime.js'), 'utf8');
+  for (const asset of ['runtime.js', 'assertionWorker.js', 'api-client/editor.js', 'json-tool/app.js', 'json-tool/worker.js']) {
+    const content = readFileSync(path.join(directory, 'dist', asset), 'utf8');
+    if (!content.startsWith(banner)) fail(`${edition} dist/${asset} is missing the build banner`);
+  }
   (expectations.forbidden || []).forEach(name => {
     if (runtime.includes(name)) fail(`${edition} runtime still references ${name}`);
   });

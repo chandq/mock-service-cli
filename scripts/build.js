@@ -1,6 +1,7 @@
 const { chmodSync, copyFileSync, mkdirSync, rmSync, writeFileSync } = require('fs');
 const path = require('path');
 const esbuild = require('esbuild');
+const banner = require('./banner');
 
 const root = path.resolve(__dirname, '..');
 const distDir = path.join(root, 'dist');
@@ -29,7 +30,8 @@ const commonOptions = {
   logLevel: 'info',
   minifyWhitespace: true,
   minifySyntax: true,
-  legalComments: 'none'
+  legalComments: 'none',
+  banner: { js: banner }
 };
 
 function getEdition() {
@@ -48,7 +50,10 @@ function getEdition() {
 }
 
 function writeRuntimeWrapper(fileName, moduleName) {
-  writeFileSync(path.join(distDir, `${fileName}.js`), `module.exports = require('./runtime').load('${moduleName}');\n`);
+  writeFileSync(
+    path.join(distDir, `${fileName}.js`),
+    `${banner}\nmodule.exports = require('./runtime').load('${moduleName}');\n`
+  );
 }
 
 async function build() {
@@ -85,7 +90,8 @@ async function build() {
     bundle: true,
     platform: 'node',
     format: 'cjs',
-    target: 'node18'
+    target: 'node18',
+    banner: { js: banner }
   });
 
   const clientAssets = path.join(distDir, 'api-client');
@@ -100,7 +106,8 @@ async function build() {
     platform: 'browser',
     format: 'iife',
     target: 'es2020',
-    minify: true
+    minify: true,
+    banner: { js: banner }
   });
 
   const jsonToolAssets = path.join(distDir, 'json-tool');
@@ -115,7 +122,8 @@ async function build() {
     format: 'iife',
     target: 'es2020',
     minify: true,
-    legalComments: 'none'
+    legalComments: 'none',
+    banner: { js: banner }
   });
   await esbuild.build({
     entryPoints: [path.join(srcLibDir, 'jsonTool/browser/worker.mjs')],
@@ -125,7 +133,8 @@ async function build() {
     format: 'iife',
     target: 'es2020',
     minify: true,
-    legalComments: 'none'
+    legalComments: 'none',
+    banner: { js: banner }
   });
 
   copyFileSync(path.join(srcLibDir, 'api-overview.html'), path.join(distDir, 'api-overview.html'));
