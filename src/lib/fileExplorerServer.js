@@ -75,7 +75,9 @@ function isPathInsideRoot(fullPath, resolvedRoot = explorerRootRealPath) {
 }
 
 function normalizeExplorerInputPath(inputPath) {
-  const decodedPath = decodeURIComponent(String(inputPath || '/')).replace(/\\/g, '/');
+  // Query strings and JSON bodies are already decoded at their protocol boundary.
+  // Decoding again turns a literal file name such as "B6%20.zip" into "B6 .zip".
+  const decodedPath = String(inputPath || '/').replace(/\\/g, '/');
   if (!decodedPath || decodedPath === '.') {
     return '/';
   }

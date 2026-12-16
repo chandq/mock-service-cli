@@ -1921,18 +1921,23 @@
           const entries = preview.entries || [];
           body.innerHTML = `
             <div class="preview-container">
-              <div class="binary-info">${entries.length} 项 · 解压后 ${formatSize(preview.totalSize || 0)} · 包内数据 ${formatSize(preview.totalPackedSize || 0)}</div>
+              <div class="binary-info">${entries.length} 项 · 解压后 ${formatSize(preview.totalSize || 0)} · 包内数据 ${formatSize(preview.totalPackedSize || 0)}${entries.some(entry => entry.encrypted) ? ' · 包含加密条目' : ''}</div>
+              ${entries.some(entry => entry.encrypted) ? '<div class="binary-info">加密条目可浏览目录，当前不支持解压。</div>' : ''}
               <div class="text-preview">${entries
                 .map(entry => {
                   const normalizedPath = String(entry.path || '').replace(/\/+$/, '');
                   const segments = normalizedPath.split('/');
                   const depth = segments.length - 1;
-                  const icon = entry.isSymbolicLink ? '🔗' : entry.isDirectory ? '📁' : '📄';
-                  const suffix = entry.isDirectory
-                    ? '/'
-                    : entry.isSymbolicLink
-                      ? ' (链接)'
-                      : ` (${formatSize(entry.size || 0)})`;
+                  const icon = entry.encrypted ? '🔒' : entry.isSymbolicLink ? '🔗' : entry.isDirectory ? '📁' : '📄';
+                  const suffix = entry.encrypted
+                    ? entry.isDirectory
+                      ? ' (加密目录)'
+                      : ' (加密)'
+                    : entry.isDirectory
+                      ? '/'
+                      : entry.isSymbolicLink
+                        ? ' (链接)'
+                        : ` (${formatSize(entry.size || 0)})`;
                   const label = `${icon} ${segments.pop()}${suffix}`;
                   return `<div style="padding-left:${depth * 16}px">${escapeHtml(label)}</div>`;
                 })

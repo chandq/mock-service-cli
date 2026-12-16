@@ -7,6 +7,7 @@ const net = require('net');
 
 const node = process.execPath;
 const root = path.resolve(__dirname, '..');
+const { createArchiveFile } = require('../src/lib/archiveTask');
 
 function isCoverageMode() {
   return Boolean(process.env.NYC_CONFIG || process.env.NYC_PROCESS_ID || process.env.NYC_PROCESSINFO_EXTERNAL_ID);
@@ -181,6 +182,13 @@ async function assertFileExplorerCli(t, entryFile) {
   const binaryMarker = 'source-binary.bin';
   writeFileSync(path.join(tempDir, marker), 'ok');
   writeFileSync(path.join(tempDir, binaryMarker), Buffer.from([0, 255, 1, 0, 128, 64, 10]));
+  await createArchiveFile({
+    sourcePaths: [path.join(tempDir, marker)],
+    destinationPath: tempDir,
+    name: 'B6%20',
+    format: 'zip',
+    job: { progress: { processedEntries: 0, totalEntries: 0 }, cancelled: false, child: null, archive: null }
+  });
 
   const port = await getFreePort();
   const { child, output } = startExplorer(entryFile, tempDir, port, true);
@@ -192,6 +200,11 @@ async function assertFileExplorerCli(t, entryFile) {
       data.files.some(file => file.name === marker),
       `${entryFile} can start file explorer`
     );
+
+    const percentPreview = await requestJson(
+      `${baseUrl}/__api/archive/preview?path=${encodeURIComponent('/B6%20.zip')}`
+    );
+    t.equal(percentPreview.totalEntries, 1, `${entryFile} previews archives whose names contain literal percent escapes`);
 
     const html = await fetch(baseUrl).then(response => response.text());
     t.match(html, /<body class="editing">/, `${entryFile} renders the edit toolbar in the first paint`);
@@ -517,6 +530,19 @@ async function assertArchiveCli(t, entryFile) {
       readFileSync(path.join(extractDir, '中文文件.txt'), 'utf8'),
       'archive-cli',
       `${entryFile} restores the archived file`
+    );
+
+    writeFileSync(path.join(tempDir, 'B6%20.txt'), 'percent-cli');
+    const percentExtractDir = path.join(tempDir, 'percent-extracted');
+    mkdirSync(percentExtractDir);
+    const percentCreate = run(['-c', 'B6%20.txt', '--out', outputDir, '--name', 'B6%20']);
+    t.equal(percentCreate.status, 0, `${entryFile} creates archives with literal percent names`);
+    const percentExtract = run(['-x', path.join(outputDir, 'B6%20.zip'), '--out', percentExtractDir]);
+    t.equal(percentExtract.status, 0, `${entryFile} extracts archives with literal percent names`);
+    t.equal(
+      readFileSync(path.join(percentExtractDir, 'B6%20.txt'), 'utf8'),
+      'percent-cli',
+      `${entryFile} preserves literal percent characters from the command line`
     );
 
     const silent = run(['-s', '-c', '中文文件.txt', '--out', outputDir, '--name', 'silent', '--format', 'tar.gz']);

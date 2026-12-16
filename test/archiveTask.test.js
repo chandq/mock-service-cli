@@ -19,6 +19,26 @@ function createJob() {
   return { progress: { processedEntries: 0, totalEntries: 0 }, cancelled: false, child: null, archive: null };
 }
 
+
+function markZipEncrypted(buffer) {
+  const result = Buffer.from(buffer);
+  const eocd = result.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+  if (eocd < 0) throw new Error('ZIP end record not found');
+  let offset = result.readUInt32LE(eocd + 16);
+  const count = result.readUInt16LE(eocd + 10);
+  for (let index = 0; index < count; index++) {
+    if (result.readUInt32LE(offset) !== 0x02014b50) throw new Error('ZIP central directory entry not found');
+    result[offset + 8] |= 0x01;
+    const localHeader = result.readUInt32LE(offset + 42);
+    result[localHeader + 6] |= 0x01;
+    const nameLength = result.readUInt16LE(offset + 28);
+    const extraLength = result.readUInt16LE(offset + 30);
+    const commentLength = result.readUInt16LE(offset + 32);
+    offset += 46 + nameLength + extraLength + commentLength;
+  }
+  return result;
+}
+
 function removeTempDir(targetPath) {
   rmSync(targetPath, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 }
@@ -209,6 +229,41 @@ test('archive task core preserves in-tree symbolic links', async t => {
       t.equal(readlinkSync(linkPath), 'target.txt', `${format} keeps the link target`);
       t.equal(readFileSync(linkPath, 'utf8'), 'target content', `${format} link resolves to the archived file`);
     }
+  } finally {
+    removeTempDir(root);
+  }
+});
+
+test('archive task core previews encrypted ZIP entries but refuses extraction', async t => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'mock-service-cli-task-encrypted-'));
+  const source = path.join(root, 'secret.txt');
+  writeFileSync(source, 'secret');
+  const output = path.join(root, 'out');
+  const extractDir = path.join(root, 'extract');
+  mkdirSync(output);
+  mkdirSync(extractDir);
+
+  try {
+    const created = await createArchiveFile({
+      sourcePaths: [source],
+      destinationPath: output,
+      name: 'secret',
+      format: 'zip',
+      job: createJob()
+    });
+    const encryptedPath = path.join(root, 'encrypted.zip');
+    writeFileSync(encryptedPath, markZipEncrypted(readFileSync(created.path)));
+
+    const listed = await listArchiveFile(encryptedPath);
+    t.equal(listed.entries.length, 1, 'lists encrypted ZIP entries');
+    t.ok(listed.entries[0].encrypted, 'marks encrypted ZIP entries');
+
+    await expectRejection(
+      t,
+      extractArchiveFile({ sourcePath: encryptedPath, destinationPath: extractDir, job: createJob() }),
+      /Encrypted archives are not supported/,
+      'still refuses to extract encrypted ZIP entries'
+    );
   } finally {
     removeTempDir(root);
   }

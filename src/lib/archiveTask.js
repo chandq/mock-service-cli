@@ -48,7 +48,6 @@ function assertEntriesSafe(entries, fullPath) {
   if (!entries.length) throw createArchiveError('Archive contains no entries', 422);
   if (entries.length > ARCHIVE_LIMITS.maxEntries)
     throw createArchiveError(`Archive contains more than ${ARCHIVE_LIMITS.maxEntries} entries`, 413);
-  if (entries.some(entry => entry.encrypted)) throw createArchiveError('Encrypted archives are not supported', 422);
   // Listing is a read-only header inspection: allow symlink/special entries to be
   // displayed (e.g. the official Node.js tarball ships bin/npm as symlinks), but
   // keep rejecting path traversal. Extraction validates each link target instead.
@@ -67,6 +66,7 @@ function assertEntriesSafe(entries, fullPath) {
 async function listArchiveFile(fullPath) {
   assertArchiveFile(fullPath);
   const entries = await archiveProvider.listEntries(fullPath);
+  // Listing only inspects headers, so encrypted entries can be shown to the user.
   assertEntriesSafe(entries, fullPath);
   const totalSize = entries.reduce((total, entry) => total + (Number(entry.size) || 0), 0);
   const reportedPackedSize = entries.reduce((total, entry) => total + (Number(entry.packedSize) || 0), 0);
@@ -181,6 +181,9 @@ async function extractArchiveFile({ sourcePath, destinationPath, job }) {
     throw createArchiveError('Extraction destination must be an existing directory', 404);
   }
   const listing = await listArchiveFile(sourcePath);
+  if (listing.entries.some(entry => entry.encrypted)) {
+    throw createArchiveError('Encrypted archives are not supported', 422);
+  }
   job.progress.totalEntries = listing.totalEntries;
   const tempRoot = await fsPromises.mkdtemp(path.join(destinationPath, '.mock-service-cli-archive-'));
   const tempOutput = path.join(tempRoot, 'output');
