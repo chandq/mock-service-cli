@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [4.16.1](https://github.com/chandq/mock-service-cli/compare/v4.16.0...v4.16.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* **explorer:** handle percent filenames and encrypted archive previews ([0409b15](https://github.com/chandq/mock-service-cli/commit/0409b1569f073efb5ab860806dfe389eeb23808e))
+* **explorer:** render archive previews as a sorted directory tree ([b3a2d17](https://github.com/chandq/mock-service-cli/commit/b3a2d17fb75dbf045868867b88a448b06542b289))
+* **package:** add offline ultra tarball distribution ([c07f1f9](https://github.com/chandq/mock-service-cli/commit/c07f1f95588a9983bab72938342ee696f363c92e))
+
 ## [4.16.0](https://github.com/chandq/mock-service-cli/compare/v4.15.0...v4.16.0) (2026-12-05)
 
 
