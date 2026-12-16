@@ -56,6 +56,7 @@ jobs:
     permissions:
       contents: write
       id-token: write
+      actions: write
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -96,6 +97,15 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh release create "${{ steps.version.outputs.tag }}" --generate-notes
+
+      # GITHUB_TOKEN 推送的 tag 不会触发 push/tags workflow；显式派发离线包构建。
+      - name: Dispatch offline ultra package
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh workflow run offline-ultra.yml \
+            --repo "$GITHUB_REPOSITORY" \
+            --ref "${{ steps.version.outputs.tag }}"
 
       - name: Upload coverage
         run: npm run coverage

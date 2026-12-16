@@ -1,5 +1,7 @@
 name: Offline ultra package
 
+# release.yml dispatches this workflow after tag push because tag pushes made with
+# GITHUB_TOKEN do not trigger other workflows.
 on:
   workflow_dispatch:
   push:
