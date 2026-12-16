@@ -320,15 +320,17 @@ JSON Studio 还提供 `JSON Schema` 和 `TypeScript` 输出页：根据当前 JS
 
 ## 离线安装 Ultra 包
 
-内网环境可以在外网生成自包含的 Ultra tgz，再拷贝到内网安装。目标机器只需要已安装 Node.js（>=18），无需访问 npm registry：
+标准 npm 发布继续使用 `mock-service-cli`（轻量版）和 `mock-service-cli-ultra`，由 npm 管理依赖。离线 tgz 是独立的内网分发产物，不替代正常 npm publish。
+
+内网环境可以在外网生成自包含的 `mock-service-cli-ultra-offline` 包，再拷贝到内网安装。目标机器只需要已安装 Node.js（>=18），无需访问 npm registry：
 
 ```bash
-# 外网：构建并生成 release/mock-service-cli-ultra-<version>.tgz
+# 外网：构建并生成 release/mock-service-cli-ultra-offline-<version>.tgz
 npm ci
 npm run package:ultra:offline
 
 # 内网：安装 tgz
-npm install -g ./mock-service-cli-ultra-<version>.tgz
+npm install -g ./mock-service-cli-ultra-offline-<version>.tgz
 
 # 验证
 mock-service-cli --version
@@ -338,7 +340,7 @@ mock-service-cli -j --open
 tgz 内已经包含 Ultra 版的全部运行时依赖和 7-Zip/WASM 资源，安装时使用 `--offline` 也不需要下载依赖：
 
 ```bash
-npm install -g --offline ./mock-service-cli-ultra-<version>.tgz
+npm install -g --offline ./mock-service-cli-ultra-offline-<version>.tgz
 ```
 
 > 安装本地 tgz 时路径必须以 `./` 或绝对路径开头。`npm install -g release/foo.tgz` 会被 npm 当作 GitHub 简写 `release/foo`，从而尝试访问 GitHub。

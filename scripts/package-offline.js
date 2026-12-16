@@ -9,7 +9,7 @@ const tar = require('tar-stream');
 const root = path.resolve(__dirname, '..');
 const rootManifest = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
 const outputDir = path.join(root, 'release/ultra-offline');
-const tarball = path.join(root, 'release', `mock-service-cli-ultra-${rootManifest.version}.tgz`);
+const tarball = path.join(root, 'release', `mock-service-cli-ultra-offline-${rootManifest.version}.tgz`);
 const runtimeDependencies = ['archiver', 'chokidar', 'iconv-lite', 'nodemon', '7zip-bin', 'node-unrar-js'];
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 
@@ -31,7 +31,7 @@ function installedVersion(name) {
 function createManifest() {
   const dependencies = Object.fromEntries(runtimeDependencies.map(name => [name, installedVersion(name)]));
   return {
-    name: 'mock-service-cli-ultra',
+    name: 'mock-service-cli-ultra-offline',
     version: rootManifest.version,
     description: `${rootManifest.description} (offline ultra package)`,
     main: rootManifest.main,

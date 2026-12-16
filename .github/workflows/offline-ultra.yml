@@ -27,7 +27,8 @@ jobs:
       - name: Verify offline installation
         run: |
           set -euo pipefail
-          TGZ=$(ls release/mock-service-cli-ultra-*.tgz | head -1)
+          TGZ=$(ls release/mock-service-cli-ultra-offline-*.tgz | head -1)
+          tar -xOf "$TGZ" package/package.json | grep -q '"name": "mock-service-cli-ultra-offline"'
           tar -xOf "$TGZ" package/package.json | grep -q '"dependencies": {}'
           mkdir -p /tmp/offline-consumer /tmp/offline-archive/out
           cd /tmp/offline-consumer
@@ -47,7 +48,7 @@ jobs:
           ./node_modules/.bin/mock-service-cli -c /tmp/offline-archive/file.txt --out /tmp/offline-archive/out
           test -f /tmp/offline-archive/out/file.zip
 
-          SEVEN_ZIP=$(node -e "console.log(require('./node_modules/mock-service-cli-ultra/node_modules/7zip-bin').path7za)")
+          SEVEN_ZIP=$(node -e "console.log(require('./node_modules/mock-service-cli-ultra-offline/node_modules/7zip-bin').path7za)")
           chmod +x "$SEVEN_ZIP"
           (cd /tmp/offline-archive && "$SEVEN_ZIP" a sample.7z file.txt >/dev/null)
           ./node_modules/.bin/mock-service-cli -x /tmp/offline-archive/sample.7z --out /tmp/offline-archive/out
@@ -56,11 +57,11 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: mock-service-cli-ultra-offline
-          path: release/mock-service-cli-ultra-*.tgz
+          path: release/mock-service-cli-ultra-offline-*.tgz
           if-no-files-found: error
 
       - name: Upload release asset
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: release/mock-service-cli-ultra-*.tgz
+          files: release/mock-service-cli-ultra-offline-*.tgz
