@@ -2,6 +2,8 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [4.16.2](https://github.com/chandq/mock-service-cli/compare/v4.16.1...v4.16.2) (2026-12-16)
+
 ### [4.16.1](https://github.com/chandq/mock-service-cli/compare/v4.16.0...v4.16.1) (2026-12-16)
 
 
