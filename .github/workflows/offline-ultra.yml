@@ -45,9 +45,9 @@ jobs:
           ./node_modules/.bin/mock-service-cli -c /tmp/offline-archive/file.txt --out /tmp/offline-archive/out
           test -f /tmp/offline-archive/out/file.zip
 
-          node -e "console.log(require('./node_modules/mock-service-cli-ultra/node_modules/7zip-bin').path7za)" > /tmp/offline-7za
-          chmod +x /tmp/offline-7za
-          (cd /tmp/offline-archive && /tmp/offline-7za a sample.7z file.txt >/dev/null)
+          SEVEN_ZIP=$(node -e "console.log(require('./node_modules/mock-service-cli-ultra/node_modules/7zip-bin').path7za)")
+          chmod +x "$SEVEN_ZIP"
+          (cd /tmp/offline-archive && "$SEVEN_ZIP" a sample.7z file.txt >/dev/null)
           ./node_modules/.bin/mock-service-cli -x /tmp/offline-archive/sample.7z --out /tmp/offline-archive/out
           test -f /tmp/offline-archive/out/file.txt
 
