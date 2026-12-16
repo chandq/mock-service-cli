@@ -129,6 +129,7 @@ async function build() {
   });
 
   copyFileSync(path.join(srcLibDir, 'api-overview.html'), path.join(distDir, 'api-overview.html'));
+  copyFileSync(path.join(srcLibDir, 'archive-preview.js'), path.join(distDir, 'archive-preview.js'));
   copyFileSync(path.join(srcLibDir, 'file-explorer.html'), path.join(distDir, 'file-explorer.html'));
   copyFileSync(path.join(srcLibDir, 'file-explorer-login.html'), path.join(distDir, 'file-explorer-login.html'));
   copyFileSync(path.join(srcLibDir, 'favicon-api-overview.svg'), path.join(distDir, 'favicon-api-overview.svg'));

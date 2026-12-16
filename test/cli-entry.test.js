@@ -208,6 +208,10 @@ async function assertFileExplorerCli(t, entryFile) {
 
     const html = await fetch(baseUrl).then(response => response.text());
     t.match(html, /<body class="editing">/, `${entryFile} renders the edit toolbar in the first paint`);
+    t.match(html, /<script src="\/archive-preview\.js"><\/script>/, `${entryFile} loads the archive tree renderer`);
+    const previewScript = await fetch(`${baseUrl}/archive-preview.js`);
+    t.equal(previewScript.status, 200, `${entryFile} serves the archive tree renderer`);
+    t.match(await previewScript.text(), /ArchivePreview/, `${entryFile} serves the archive tree renderer bundle`);
     t.match(
       html,
       /favicon-file-explorer\.svg\?instance=/,

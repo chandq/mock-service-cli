@@ -298,6 +298,12 @@ function init() {
   };
   app.get('/favicon-file-explorer.svg', (req, res) => sendFavicon('./favicon-file-explorer.svg', res));
   app.get('/favicon-file-explorer-login.svg', (req, res) => sendFavicon('./favicon-file-explorer-login.svg', res));
+  app.get('/archive-preview.js', (req, res) => {
+    res
+      .type('js')
+      .set('Cache-Control', 'no-store')
+      .sendFile(path.resolve(__dirname, 'archive-preview.js'));
+  });
 
   // 文件浏览页面
   app.get('/', (req, res) => sendExplorerPage('./file-explorer.html', explorerFaviconUrl, res));

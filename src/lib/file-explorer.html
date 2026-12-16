@@ -1135,6 +1135,7 @@
       </div>
     </div>
 
+    <script src="/archive-preview.js"></script>
     <script>
       let currentPath = '/';
       let currentView = 'list';
@@ -1919,27 +1920,35 @@
         try {
           const preview = await requestJson(`/__api/archive/preview?path=${encodeURIComponent(filePath)}`);
           const entries = preview.entries || [];
+          const rows = window.ArchivePreview
+            ? window.ArchivePreview.flatten(window.ArchivePreview.build(entries))
+            : entries.map(entry => ({
+                name: String(entry.path || '').split('/').pop(),
+                depth: Math.max(0, String(entry.path || '').replace(/\/+$/, '').split('/').length - 1),
+                isDirectory: Boolean(entry.isDirectory),
+                isSymbolicLink: Boolean(entry.isSymbolicLink),
+                encrypted: Boolean(entry.encrypted),
+                size: Number(entry.size) || 0,
+                synthetic: false
+              }));
           body.innerHTML = `
             <div class="preview-container">
               <div class="binary-info">${entries.length} 项 · 解压后 ${formatSize(preview.totalSize || 0)} · 包内数据 ${formatSize(preview.totalPackedSize || 0)}${entries.some(entry => entry.encrypted) ? ' · 包含加密条目' : ''}</div>
               ${entries.some(entry => entry.encrypted) ? '<div class="binary-info">加密条目可浏览目录，当前不支持解压。</div>' : ''}
-              <div class="text-preview">${entries
-                .map(entry => {
-                  const normalizedPath = String(entry.path || '').replace(/\/+$/, '');
-                  const segments = normalizedPath.split('/');
-                  const depth = segments.length - 1;
-                  const icon = entry.encrypted ? '🔒' : entry.isSymbolicLink ? '🔗' : entry.isDirectory ? '📁' : '📄';
-                  const suffix = entry.encrypted
-                    ? entry.isDirectory
+              <div class="text-preview">${rows
+                .map(row => {
+                  const icon = row.encrypted ? '🔒' : row.isSymbolicLink ? '🔗' : row.isDirectory ? '📁' : '📄';
+                  const suffix = row.encrypted
+                    ? row.isDirectory
                       ? ' (加密目录)'
                       : ' (加密)'
-                    : entry.isDirectory
+                    : row.isDirectory
                       ? '/'
-                      : entry.isSymbolicLink
+                      : row.isSymbolicLink
                         ? ' (链接)'
-                        : ` (${formatSize(entry.size || 0)})`;
-                  const label = `${icon} ${segments.pop()}${suffix}`;
-                  return `<div style="padding-left:${depth * 16}px">${escapeHtml(label)}</div>`;
+                        : ` (${formatSize(row.size || 0)})`;
+                  const label = `${icon} ${row.name}${suffix}`;
+                  return `<div style="padding-left:${row.depth * 16}px">${escapeHtml(label)}</div>`;
                 })
                 .join('')}</div>
             </div>
