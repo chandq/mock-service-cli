@@ -1154,6 +1154,7 @@
       let currentImageIndex = -1;
       let imageFiles = [];
       let selectedPaths = new Set();
+      let selectionAnchorPath = null;
       let editMode = false;
       let directoryRequestController = null;
       let directoryRequestId = 0;
@@ -1277,6 +1278,7 @@
 
         if (!editMode) {
           selectedPaths.clear();
+          selectionAnchorPath = null;
           hideContextMenu();
           currentContextMenuFile = null;
         }
@@ -1337,6 +1339,7 @@
               deletePath(path, filename);
               break;
             case 'toggleSelect':
+              if (e.shiftKey && selectPathRange(path, actionBtn.checked)) break;
               toggleSelectedPath(path, actionBtn.checked, actionBtn.closest('.file-item'));
               break;
             case 'more': {
@@ -1353,6 +1356,11 @@
         if (fileItem) {
           const filePath = fileItem.dataset.path;
           const isDirectory = fileItem.dataset.isDirectory === 'true';
+          if (editMode && e.shiftKey) {
+            e.preventDefault();
+            selectPathRange(filePath, true);
+            return;
+          }
           handleItemClick(filePath, isDirectory);
         }
       }
@@ -1592,6 +1600,7 @@
         allFiles = [];
         currentFiles = [];
         selectedPaths.clear();
+        selectionAnchorPath = null;
         updateSelectionToolbar();
 
         fileGrid.innerHTML = '<div class="loading"><div class="spinner"></div><p>加载中...</p></div>';
@@ -2155,6 +2164,7 @@
           });
 
           selectedPaths.clear();
+          selectionAnchorPath = null;
           updateSelectionToolbar();
           showToast('批量删除成功');
           await loadDirectory(currentPath);
@@ -2165,18 +2175,57 @@
         }
       }
 
-      function toggleSelectedPath(filePath, checked, fileItem) {
+      function setPathSelected(filePath, checked) {
         if (checked) {
           selectedPaths.add(filePath);
         } else {
           selectedPaths.delete(filePath);
         }
+      }
 
+      function syncSelectionUI() {
+        if (virtualState) {
+          virtualState.renderedItems.forEach((fileItem, index) => {
+            const file = virtualState.files[index];
+            if (!file) return;
+            const selected = selectedPaths.has(file.path);
+            fileItem.classList.toggle('selected', selected);
+            if (fileItem._refs) fileItem._refs.select.checked = selected;
+          });
+        }
+        updateSelectionToolbar();
+      }
+
+      function toggleSelectedPath(filePath, checked, fileItem) {
+        setPathSelected(filePath, checked);
+        selectionAnchorPath = filePath;
         if (fileItem) {
           fileItem.classList.toggle('selected', checked);
         }
+        syncSelectionUI();
+      }
 
-        updateSelectionToolbar();
+      function selectPathRange(filePath, checked) {
+        const targetIndex = currentFiles.findIndex(file => file.path === filePath);
+        if (targetIndex < 0) return false;
+
+        const anchorIndex = selectionAnchorPath
+          ? currentFiles.findIndex(file => file.path === selectionAnchorPath)
+          : -1;
+        if (anchorIndex < 0) {
+          selectionAnchorPath = filePath;
+          setPathSelected(filePath, checked);
+          syncSelectionUI();
+          return true;
+        }
+
+        const start = Math.min(anchorIndex, targetIndex);
+        const end = Math.max(anchorIndex, targetIndex);
+        for (let index = start; index <= end; index++) {
+          setPathSelected(currentFiles[index].path, checked);
+        }
+        syncSelectionUI();
+        return true;
       }
 
       function updateSelectionToolbar() {
@@ -2442,7 +2491,7 @@
         fileItem.dataset.isDirectory = file.isDirectory;
         refs.select.dataset.path = file.path;
         refs.select.checked = isSelected;
-        refs.select.title = file.isDirectory ? '选择文件夹' : '选择文件';
+        refs.select.title = file.isDirectory ? '选择文件夹（按住 Shift 可连续选择）' : '选择文件（按住 Shift 可连续选择）';
         updateFileIcon(refs.icon, view.iconInfo);
         refs.name.textContent = file.name;
         refs.type.textContent = view.typeLabel;
